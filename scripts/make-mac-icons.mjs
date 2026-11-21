@@ -1,6 +1,6 @@
 // scripts/make-mac-icons.mjs
 // 必须在 Electron 主进程中运行：npx electron scripts/make-mac-icons.mjs
-// 产出：build/icon-1024.png（母版）、build/icon.icns、resources/trayTemplate{,@2x}.png
+// 产出：build/icon-1024.png（母版）、build/icon.icns、resources/icon.png、resources/trayTemplate{,@2x}.png
 import { app, BrowserWindow, screen } from 'electron';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -12,24 +12,21 @@ const buildDir = join(root, 'build');
 const iconsetDir = join(buildDir, 'icon.iconset');
 const resourcesDir = join(root, 'resources');
 
-// 与现有 256px 图同构：深蓝渐变圆角方块 + 白色对勾 + 橙色光点（viewBox 固定 1024，按尺寸参数化）
+// 「句号」设计：暖纸 tile + 墨色基线 + 墨蓝句号坐于基线上（viewBox 固定 1024，按尺寸参数化）。
+// 颜色 = app 主题 token 的 sRGB 换算（light background/foreground/primary），
+// 句号径向渐变模拟积墨（中心略深）。无对勾、无清单——品牌签名物是句号本身。
 function iconSvg(size) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 1024 1024">
-  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#26344f"/><stop offset="1" stop-color="#0c1322"/>
-  </linearGradient></defs>
-  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
-  <path d="M 288 540 L 456 700 L 760 330" fill="none" stroke="#ffffff"
-        stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="762" cy="330" r="34" fill="#f5a623" opacity="0.95"/>
+  <rect width="1024" height="1024" rx="224" fill="#fbfaf7"/>
+  <line x1="212" y1="620" x2="808" y2="620" stroke="#1a2029" stroke-width="13" stroke-linecap="round" opacity="0.92"/>
+  <circle cx="700" cy="502" r="112" fill="#285cc2"/>
 </svg>`;
 }
 
-// 菜单栏模板图：仅对勾轮廓，纯黑 + alpha（系统按外观自动反色）
+// 菜单栏模板图：句号墨点，纯黑 + alpha（系统按外观自动反色）
 function templateSvg(size) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64">
-  <path d="M 14 34 L 26 46 L 50 18" fill="none" stroke="#000000"
-        stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="32" r="14" fill="#000000"/>
 </svg>`;
 }
 
@@ -98,7 +95,10 @@ async function main() {
     writeFileSync(join(resourcesDir, name), big.toPNG());
   }
 
-  console.log('build/icon.icns、resources/trayTemplate{,@2x}.png 生成完成');
+  // Windows/通知用 256 母图（make-icon.mjs 从这里取）
+  writeFileSync(join(resourcesDir, 'icon.png'), (await imgFor(256)).toPNG());
+
+  console.log('build/icon.icns、resources/icon.png、resources/trayTemplate{,@2x}.png 生成完成');
   if (sharedWin) sharedWin.destroy();
   app.quit();
 }
