@@ -173,7 +173,7 @@ export function registerIpc(deps: IpcDeps): void {
         { code: 'NOTIFY_UNSUPPORTED' },
       );
     }
-    new Notification({ title: 'WhchemTodo', body: '这是一条测试通知' }).show();
+    new Notification({ title: 'Done.', body: '这是一条测试通知' }).show();
   });
   wrap(Ipc.NotifySupported, () => Notification.isSupported());
   wrap(Ipc.NotifyOpenSettings, () => shell.openExternal('ms-settings:notifications'));
@@ -201,7 +201,7 @@ export function registerIpc(deps: IpcDeps): void {
     const json = JSON.stringify(exporter.build(), null, 2);
     const res = await dialog.showSaveDialog({
       title: '导出任务数据',
-      defaultPath: `whchem-todo-${todayStr(Date.now())}.json`,
+      defaultPath: `done-${todayStr(Date.now())}.json`,
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
     if (res.canceled || !res.filePath) return { saved: false };
@@ -214,7 +214,7 @@ export function registerIpc(deps: IpcDeps): void {
     const src = log.transports.file.getFile().path;
     const res = await dialog.showSaveDialog({
       title: '导出日志',
-      defaultPath: `whchem-todo-log-${todayStr(Date.now())}.log`,
+      defaultPath: `done-log-${todayStr(Date.now())}.log`,
       filters: [{ name: 'Log', extensions: ['log'] }],
     });
     if (res.canceled || !res.filePath) return { saved: false };

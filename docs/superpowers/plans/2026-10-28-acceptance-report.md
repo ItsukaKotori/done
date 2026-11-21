@@ -1,10 +1,10 @@
-# WhchemTodo 验收报告（Task 16）
+# Done. 验收报告（Task 16）
 
 - 日期：2026-10-28
 - 分支/提交：feat/windows-todo-app
-- 安装包：dist/WhchemTodo Setup 0.1.0.exe（NSIS x64，用户级）
+- 安装包：dist/Done. Setup 0.1.0.exe（NSIS x64，用户级）
 - 自动化证据：Vitest 65/65 绿；`npm run typecheck` 无错误；生产构建 CSP meta 注入验证；
-  win-unpacked 冒烟（主进程 4 存活、`[shortcut] registered Ctrl+Alt+A` 日志、todo.db 建立于 %APPDATA%\whchem-todo）；
+  win-unpacked 冒烟（主进程 4 存活、`[shortcut] registered Ctrl+Alt+A` 日志、todo.db 建立于 %APPDATA%\done）；
   最终全分支审查通过（修复集 cbf682e 落地：改期锚点守卫、完成/跳过排下一期、生产 CSP、合并通知文案、快添窗错误反馈）
 
 ## 规格 §9 手动验收清单
@@ -12,7 +12,7 @@
 | # | 项目 | 状态 | 备注 |
 |---|---|---|---|
 | 1 | 安装 → 开机自启 → 重启后仅托盘无窗口 | ⏳ 待走查 | 需重装 + 重启系统 |
-| 2 | 自启开关 ↔ 注册表 Run 键一致 | ⏳ | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 查 WhchemTodo |
+| 2 | 自启开关 ↔ 注册表 Run 键一致 | ⏳ | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 查 Done. |
 | 3 | 每日任务到点 Toast、点击唤起定位 | ⏳ | 建"2 分钟后 每天"任务观察 |
 | 4 | 每月31号：2 月无、3 月有、预览正确 | ✅(自动化) + ⏳(UI) | 展开引擎测试锁定；UI 预览行走查 |
 | 5 | 睡眠唤醒补发"⚠ 已过期"，多条合并 | ⏳ | |

@@ -1,5 +1,5 @@
-appId: com.whchem.todo
-productName: WhchemTodo
+appId: com.done.todo
+productName: Done
 directories:
   buildResources: build
 files:
@@ -29,7 +29,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
-  shortcutName: WhchemTodo
+  shortcutName: Done.
 mac:
   icon: build/icon.icns
   category: public.app-category.productivity

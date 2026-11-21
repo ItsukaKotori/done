@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 将 WhchemTodo 适配为 Windows/macOS 双平台应用，mac 获得原生体验（红绿灯、模板菜单栏图标、Cmd 系热键、应用菜单、DMG 构建），Windows 零回归。
+**Goal:** 将 Done. 适配为 Windows/macOS 双平台应用，mac 获得原生体验（红绿灯、模板菜单栏图标、Cmd 系热键、应用菜单、DMG 构建），Windows 零回归。
 
 **Architecture:** 平台差异收敛在 `src/main/platform.ts`（`IS_MAC` + `defaultsFor(platform)` 纯函数），各分歧点（窗口参数/关窗行为/托盘/热键默认/菜单）就地 `if` 分支。渲染层用 UA 判断。mac 图标程序化重绘（Electron 离屏渲染 → icns/模板图）。
 
@@ -366,7 +366,7 @@ import { IS_MAC } from './platform';
       if (!bubbleShown) {
         bubbleShown = true;
         TrayManager.instance?.tray.displayBalloon({
-          title: 'WhchemTodo 在后台运行',
+          title: 'Done. 在后台运行',
           content: '提醒将继续送达。彻底退出请右键托盘图标 → 退出。',
         });
       }
@@ -463,7 +463,7 @@ export function Titlebar() {
       <span className={`me-auto flex items-center gap-2 select-none ${isMac ? 'ps-20' : 'ps-3'}`}>
         <span className="size-1.5 rounded-full bg-primary" />
         <span className="font-mono text-[11px] tracking-[0.2em] text-muted-foreground">
-          WHCHEMTODO
+          DONE.
         </span>
       </span>
       <button
@@ -668,7 +668,7 @@ export class TrayManager {
     const img = nativeImage.createFromPath(join(__dirname, '../../resources', PLATFORM.trayIconName));
     // mac 模板图：文件名 Template 后缀自动标记，随明暗反色；resize 会破坏 @2x 组合，禁止
     this.tray = new Tray(PLATFORM.trayIconTemplate ? img : img.resize({ width: 16, height: 16 }));
-    this.tray.setToolTip('WhchemTodo');
+    this.tray.setToolTip('Done.');
     this.tray.on('click', () => this.win.showMain());
     if (PLATFORM.trayIconTemplate) {
       // mac：设 contextMenu 后左键会被菜单吞掉，菜单挂右键、弹出时实时构建（计数必新）
@@ -694,7 +694,7 @@ export class TrayManager {
       { type: 'separator' },
       { label: '暂停所有提醒 1 小时', click: () => this.onPause() },
       { type: 'separator' },
-      { label: '退出 WhchemTodo', click: () => app.quit() },
+      { label: '退出 Done.', click: () => app.quit() },
     ]);
   }
 
@@ -877,7 +877,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 
 **Interfaces:**
 - Consumes: Task 6 的 `build/icon.icns`
-- Produces: `dist/WhchemTodo-<version>-arm64.dmg`；`npm run build:mac`
+- Produces: `dist/Done.-<version>-arm64.dmg`；`npm run build:mac`
 
 - [ ] **Step 1: electron-builder.yml 加 mac 块**
 
@@ -907,17 +907,17 @@ mac:
 - [ ] **Step 3: 全量构建**
 
 Run: `npm run build:mac`
-Expected: 构建成功，产物 `dist/WhchemTodo-0.1.0-arm64.dmg`
+Expected: 构建成功，产物 `dist/Done.-0.1.0-arm64.dmg`
 
 Run: `ls -la dist/*.dmg`
 Expected: dmg 文件存在且 >50MB
 
 - [ ] **Step 4: 验证包内资源**
 
-Run: `npx asar list dist/mac-arm64/WhchemTodo.app/Contents/Resources/app.asar | grep -E "trayTemplate|icon.png"`
+Run: `npx asar list dist/mac-arm64/Done..app/Contents/Resources/app.asar | grep -E "trayTemplate|icon.png"`
 Expected: `resources/trayTemplate.png`、`resources/trayTemplate@2x.png`、`resources/icon.png` 在列表中（模板图随包，Task 5 运行时加载）
 
-Run: `ls dist/mac-arm64/WhchemTodo.app/Contents/Resources/*.icns`
+Run: `ls dist/mac-arm64/Done..app/Contents/Resources/*.icns`
 Expected: `electron.icns`（应用图标由 electron-builder 替换为主图标，此处确认包结构完整即可；Dock/访达显示的图标在 Task 8 冒烟时人眼确认）
 
 - [ ] **Step 5: 提交**
@@ -948,25 +948,25 @@ Expected: 全部 PASS
 - [ ] **Step 2: 打包冒烟（不装 DMG，直接跑 .app 二进制）**
 
 ```bash
-"dist/mac-arm64/WhchemTodo.app/Contents/MacOS/WhchemTodo" --hidden >/tmp/whchem-smoke.log 2>&1 &
+"dist/mac-arm64/Done..app/Contents/MacOS/Done." --hidden >/tmp/done-smoke.log 2>&1 &
 sleep 6
-pgrep -fl WhchemTodo
+pgrep -fl Done.
 ```
 
 Expected: 进程存活。然后检查日志无致命错误：
 
-Run: `tail -5 ~/Library/Logs/whchem-todo/main.log 2>/dev/null; tail -20 /tmp/whchem-smoke.log`
+Run: `tail -5 ~/Library/Logs/done/main.log 2>/dev/null; tail -20 /tmp/done-smoke.log`
 Expected: 无 uncaught 异常刷屏；better-sqlite3 加载失败会在这里现形。
 
 再验证数据库目录落点：
 
-Run: `ls ~/Library/Application\ Support/whchem-todo/ 2>/dev/null`
+Run: `ls ~/Library/Application\ Support/done/ 2>/dev/null`
 Expected: `todo.db` 存在
 
 清理：
 
 ```bash
-pkill -f "WhchemTodo.app/Contents/MacOS/WhchemTodo"
+pkill -f "Done..app/Contents/MacOS/Done."
 ```
 
 - [ ] **Step 3: 代码层面确认 Windows 零回归**

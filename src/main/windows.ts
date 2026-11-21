@@ -132,7 +132,7 @@ export class AppWindowController implements WindowOps {
       if (!bubbleShown) {
         bubbleShown = true;
         TrayManager.instance?.tray.displayBalloon({
-          title: 'WhchemTodo 在后台运行',
+          title: 'Done. 在后台运行',
           content: '提醒将继续送达。彻底退出请右键托盘图标 → 退出。',
         });
       }
@@ -352,7 +352,7 @@ export class TrayManager {
     const img = nativeImage.createFromPath(join(__dirname, '../../resources', PLATFORM.trayIconName));
     // mac 模板图：文件名 Template 后缀自动标记，随明暗反色；resize 会破坏 @2x 组合，禁止
     this.tray = new Tray(PLATFORM.trayIconTemplate ? img : img.resize({ width: 16, height: 16 }));
-    this.tray.setToolTip('WhchemTodo');
+    this.tray.setToolTip('Done.');
     this.tray.on('click', () => this.win.showMain());
     if (PLATFORM.trayIconTemplate) {
       // mac：设 contextMenu 后左键会被菜单吞掉，菜单挂右键、弹出时实时构建（计数必新）
@@ -378,7 +378,7 @@ export class TrayManager {
       { type: 'separator' },
       { label: '暂停所有提醒 1 小时', click: () => this.onPause() },
       { type: 'separator' },
-      { label: '退出 WhchemTodo', click: () => app.quit() },
+      { label: '退出 Done.', click: () => app.quit() },
     ]);
   }
 

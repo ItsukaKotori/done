@@ -1,6 +1,6 @@
 import type { Todo, OccurrenceStatus, TimerState } from './types';
 
-export const EXPORT_FORMAT = 'whchem-todo-export';
+export const EXPORT_FORMAT = 'done-export';
 export const EXPORT_VERSION = 1;
 
 export interface ExportOccurrenceState {

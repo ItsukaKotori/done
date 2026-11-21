@@ -2,7 +2,7 @@
 
 ## 摘要
 
-将 WhchemTodo 从 Windows 专属适配为双平台应用：macOS 上获得原生体验（红绿灯窗口按钮、模板化菜单栏图标、Cmd 系快捷键、mac 惯例的关窗行为、应用菜单、DMG 构建），同时 Windows 现状完全不变。适配深度为**完整 mac 化**；Dock 形态为**保留 Dock 图标的常规应用**；构建产物为**本地 arm64 无签名 DMG**。
+将 Done. 从 Windows 专属适配为双平台应用：macOS 上获得原生体验（红绿灯窗口按钮、模板化菜单栏图标、Cmd 系快捷键、mac 惯例的关窗行为、应用菜单、DMG 构建），同时 Windows 现状完全不变。适配深度为**完整 mac 化**；Dock 形态为**保留 Dock 图标的常规应用**；构建产物为**本地 arm64 无签名 DMG**。
 
 ## 动机
 
@@ -107,7 +107,7 @@ mac 在 bootstrap 阶段 `Menu.setApplicationMenu(buildMacMenu())`；Windows 维
 
 菜单结构（全部用 role，自动获得标准快捷键与本地化行为）：
 
-- **App**：about（关于 WhchemTodo）｜ hide/hideOthers/unhide ｜ quit
+- **App**：about（关于 Done.）｜ hide/hideOthers/unhide ｜ quit
 - **Edit**：undo/redo/cut/copy/paste/selectAll —— 没有它 mac 输入框无法 Cmd+C/V
 - **View**：reload/toggleDevTools ｜ togglefullscreen
 - **Window**：minimize/zoom ｜ front
@@ -160,11 +160,11 @@ mac:
 "build:mac": "npm run make-icon && npm run build && electron-builder --mac --arm64"
 ```
 
-产物：`WhchemTodo-<version>-arm64.dmg`。
+产物：`Done.-<version>-arm64.dmg`。
 
 ## 原样保留（已确认跨平台）
 
-数据目录（`app.getPath('appData')` → `~/Library/Application Support/whchem-todo`）、单实例锁、`setLoginItemSettings`（openAtLogin + `--hidden` 参数 mac 支持）、通知点击链路（macOS 13+ 首次通知弹系统权限授权，已有设置页警示兜底）、`powerMonitor` 睡眠唤醒重排、CSP 注入、dev HMR、quickAdd 失焦隐藏、strip 无边框自由拖拽缩放（`skipTaskbar` 在 mac 为无害 no-op）。
+数据目录（`app.getPath('appData')` → `~/Library/Application Support/done`）、单实例锁、`setLoginItemSettings`（openAtLogin + `--hidden` 参数 mac 支持）、通知点击链路（macOS 13+ 首次通知弹系统权限授权，已有设置页警示兜底）、`powerMonitor` 睡眠唤醒重排、CSP 注入、dev HMR、quickAdd 失焦隐藏、strip 无边框自由拖拽缩放（`skipTaskbar` 在 mac 为无害 no-op）。
 
 ## 测试
 
@@ -183,5 +183,5 @@ mac:
 5. 应用菜单：Edit roles 使输入框 Cmd+C/V 可用；「设置…」直达设置页；Cmd+Q 正常退出（托盘清理、无僵尸进程）
 6. 通知：首次触发弹系统权限授权；允许后提醒送达、点击定位任务；拒绝后设置页出现警示
 7. 长条：收缩/展开/拖拽/几何记忆正常；快添窗失焦隐藏
-8. 数据落在 `~/Library/Application Support/whchem-todo`；自启开关生效
+8. 数据落在 `~/Library/Application Support/done`；自启开关生效
 9. Windows 回归：`build:win` 产物行为不变（代码评审层面确认所有分支有 `IS_MAC` 门控，无 mac 逻辑泄漏进 win 路径）

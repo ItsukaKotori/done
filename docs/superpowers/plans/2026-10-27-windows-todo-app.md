@@ -15,7 +15,7 @@
 - 平台仅 Windows x64；Node ≥ 20；包管理 npm。
 - 安全基线：`contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`；渲染进程只能通过 `window.api` 通信。
 - 日期字符串一律本地 `YYYY-MM-DD`；时刻 `HH:mm`；时间戳 Unix 毫秒。
-- 应用数据目录 `%APPDATA%\whchem-todo\`（`todo.db`、`logs/`）；包名 `whchem-todo`、productName `WhchemTodo`。
+- 应用数据目录 `%APPDATA%\done\`（`todo.db`、`logs/`）；包名 `done`、productName `Done.`。
 - 明确不做（YAGNI）：自然语言解析、云同步、系统日历/ICS 同步、渲染层 e2e、代码签名、自动更新、关窗即退出选项。
 - IPC 返回一律 `R<T>` 信封：`{ ok: true; data } | { ok: false; code; message }`。
 - `src/shared/ipc.ts` 是通道名与类型的唯一真相源。除规格 §4 表格外，实现补充内部通道：`notify:test`、`settings:autostart-get`、`autostart:set`、`hotkey:set`、`win:*`、`event:*`、`todos:list-all`。
@@ -869,7 +869,7 @@ describe('SettingsDao', () => {
 
 describe('openDb 损坏恢复（规格 §6）', () => {
   it('损坏 db 改名为 .corrupt.<ts> 并新建可用库', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'whchem-'));
+    const dir = mkdtempSync(join(tmpdir(), 'done-'));
     try {
       writeFileSync(join(dir, 'todo.db'), Buffer.alloc(64, 0xFF));
       const { db, recovered } = openDb(dir);
@@ -1690,7 +1690,7 @@ export function registerIpc(deps: IpcDeps): void {
     if (!Notification.isSupported()) {
       throw Object.assign(new Error('系统通知不可用，请到 Windows 设置 → 通知 中开启本应用权限'), { code: 'NOTIFY_UNSUPPORTED' });
     }
-    new Notification({ title: 'WhchemTodo', body: '这是一条测试通知' }).show();
+    new Notification({ title: 'Done.', body: '这是一条测试通知' }).show();
   });
 
   wrap(Ipc.WinMinimize, () => windows.minimize());
@@ -1889,7 +1889,7 @@ export class AppWindowController implements WindowOps {
         if (!store_bubbleShown()) {
           store_setBubbleShown();
           TrayManager.instance?.tray.displayBalloon({
-            title: 'WhchemTodo 在后台运行',
+            title: 'Done. 在后台运行',
             content: '提醒将继续送达。彻底退出请右键托盘图标 → 退出。',
           });
         }
@@ -1980,7 +1980,7 @@ export class TrayManager {
     const icon = nativeImage.createFromPath(join(__dirname, '../../resources/icon.png'))
       .resize({ width: 16, height: 16 });
     this.tray = new Tray(icon);
-    this.tray.setToolTip('WhchemTodo');
+    this.tray.setToolTip('Done.');
     this.tray.on('click', () => this.win.showMain());
     this.tray.on('double-click', () => this.win.showMain());
     TrayManager.instance = this;
@@ -1997,7 +1997,7 @@ export class TrayManager {
       { type: 'separator' },
       { label: '暂停所有提醒 1 小时', click: onPause },
       { type: 'separator' },
-      { label: '退出 WhchemTodo', click: () => app.quit() },
+      { label: '退出 Done.', click: () => app.quit() },
     ]));
   }
 
@@ -2032,7 +2032,7 @@ if (!app.requestSingleInstanceLock()) {
   bootstrap().catch(err => log.error('[boot] failed', err));
 }
 
-const DATA_DIR = () => join(app.getPath('appData'), 'whchem-todo');
+const DATA_DIR = () => join(app.getPath('appData'), 'done');
 let windows: AppWindowController | null = null;
 
 async function bootstrap(): Promise<void> {
@@ -2048,7 +2048,7 @@ async function bootstrap(): Promise<void> {
     if (errStamps.length >= 5) {
       errStamps.length = 0;
       dialog.showMessageBox({
-        type: 'error', title: 'WhchemTodo 连续异常',
+        type: 'error', title: 'Done. 连续异常',
         message: `最近 1 分钟内发生 ${5} 次未处理异常。\n日志：${log.transports.file.getFile().path}`,
       });
     }
@@ -2149,7 +2149,7 @@ npm run dev
 - 主窗显示 → 点关闭 → 窗口隐藏、托盘仍在、进程不退出（任务管理器确认）
 - 双击托盘 → 主窗恢复；托盘"暂停所有提醒 1 小时"→ 弹提示框
 - 托盘"退出"→ 进程干净结束
-- `%APPDATA%\whchem-todo\todo.db` 与 `logs\main.log` 存在
+- `%APPDATA%\done\todo.db` 与 `logs\main.log` 存在
 - 再开一个 `npm run dev` 实例 → 不产生第二进程，已有窗口被唤起
 
 - [ ] **Step 6: Commit**
@@ -2405,7 +2405,7 @@ const noDrag = { style: { WebkitAppRegion: 'no-drag' } as React.CSSProperties };
 export function Titlebar() {
   return (
     <div {...drag} className="flex h-9 shrink-0 items-center justify-end border-b border-border bg-background">
-      <span className="me-auto ps-3 text-xs text-muted-foreground">WhchemTodo</span>
+      <span className="me-auto ps-3 text-xs text-muted-foreground">Done.</span>
       <button {...noDrag} className="h-9 w-11 hover:bg-muted" onClick={() => void window.api.win.minimize()}>—</button>
       <button {...noDrag} className="h-9 w-11 hover:bg-muted" onClick={() => void window.api.win.maximizeToggle()}>▢</button>
       <button {...noDrag} className="h-9 w-11 hover:bg-destructive hover:text-white"
@@ -3414,7 +3414,7 @@ git commit -m "feat(renderer): all-tasks view with filters and virtual scrolling
 
 **Files:**
 - Modify: `src/renderer/src/views/SettingsView.tsx`（替换空壳）
-- Modify: `src/main/ipc.ts`（新增 `settings:db-path` 通道：返回 `join(app.getPath('appData'),'whchem-todo')`；`shared/ipc.ts` 同步 `Ipc.SettingsDbPath` + `Api.dbPath()` + `Api.openDbFolder()`（主进程 `shell.openPath`）；preload 桥接）
+- Modify: `src/main/ipc.ts`（新增 `settings:db-path` 通道：返回 `join(app.getPath('appData'),'done')`；`shared/ipc.ts` 同步 `Ipc.SettingsDbPath` + `Api.dbPath()` + `Api.openDbFolder()`（主进程 `shell.openPath`）；preload 桥接）
 
 **Interfaces:**
 - Consumes: `window.api.autostart.{get,set}`、`hotkey.set`、`notifyTest`、`settings.get/set('theme'|'notify_sound')`、`dbPath/openDbFolder`（本次新增）
@@ -3502,7 +3502,7 @@ export default function SettingsView() {
 
 - [ ] **Step 2: 手动验证**
 
-- 拨动自启 → `regedit HKCU\...\Run` 出现/消失 `WhchemTodo` 键值（args 含 --hidden）
+- 拨动自启 → `regedit HKCU\...\Run` 出现/消失 `Done.` 键值（args 含 --hidden）
 - 主题三档切换即时生效
 - 测试通知弹出；关闭系统通知权限后显示警示与跳转按钮
 - 录制新热键 F1 → 全屏其他应用中按 F1 弹快添窗；录一个被占用组合 → 报错 toast 且旧热键仍有效
@@ -3527,7 +3527,7 @@ git commit -m "feat(settings): autostart, theme, notify sound, hotkey recorder a
 
 **Interfaces:**
 - Consumes: `png-to-ico`（Task 1 devDep 已装）、electron-builder
-- Produces: `dist/WhchemTodo Setup 0.1.0.exe`
+- Produces: `dist/Done. Setup 0.1.0.exe`
 
 - [ ] **Step 1: 图标**
 
@@ -3561,8 +3561,8 @@ npm run make-icon   # package.json: "make-icon": "node scripts/make-icon.mjs"
 - [ ] **Step 2: `electron-builder.yml`**
 
 ```yaml
-appId: com.whchem.todo
-productName: WhchemTodo
+appId: com.done.todo
+productName: Done.
 directories:
   buildResources: build
 files:
@@ -3584,7 +3584,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
-  shortcutName: WhchemTodo
+  shortcutName: Done.
 publish: null   # 规格 §8：预留自动更新配置位（v1 不启用）
 ```
 
@@ -3594,7 +3594,7 @@ publish: null   # 规格 §8：预留自动更新配置位（v1 不启用）
 
 ```powershell
 npm run build:win
-# 预期 dist/ 下生成 "WhchemTodo Setup 0.1.0.exe"
+# 预期 dist/ 下生成 "Done. Setup 0.1.0.exe"
 # 安装 → 开始菜单启动 → 托盘出现 → 全流程冒烟（创建任务/提醒 Toast/快添窗）
 ```
 

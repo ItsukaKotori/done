@@ -17,7 +17,7 @@ export function Titlebar() {
       <span className={`me-auto flex items-center gap-2 select-none ${isMac ? 'ps-20' : 'ps-3'}`}>
         <span className="size-1.5 rounded-full bg-primary" />
         <span className="font-mono text-[11px] tracking-[0.2em] text-muted-foreground">
-          WHCHEMTODO
+          DONE.
         </span>
       </span>
       <button

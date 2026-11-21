@@ -37,7 +37,7 @@
 
 ## 3. 数据模型（SQLite）
 
-数据库文件：`%APPDATA%\whchem-todo\todo.db`。共 3 张业务表 + 1 张设置表，全部由主进程访问。
+数据库文件：`%APPDATA%\done\todo.db`。共 3 张业务表 + 1 张设置表，全部由主进程访问。
 
 ### 3.1 `todos` —— 任务本体
 
@@ -214,7 +214,7 @@ Button、Input、Textarea、Select、Switch、Tabs、Dialog、Sheet、Popover、
 | 未捕获异常 | `process.on('uncaughtException'/'unhandledRejection')` 记日志后保持存活（托盘应用不能闪退）；连续 5 次/分钟才弹窗询问是否退出 |
 | 二次实例启动 | `second-instance` 事件唤起已有主窗，新进程退出 |
 
-日志：electron-log，路径 `%APPDATA%\whchem-todo\logs\main.log`，按天轮转保留 7 天。
+日志：electron-log，路径 `%APPDATA%\done\logs\main.log`，按天轮转保留 7 天。
 
 ## 7. 测试策略
 
@@ -233,11 +233,11 @@ Button、Input、Textarea、Select、Switch、Tabs、Dialog、Sheet、Popover、
 
 - electron-builder，`nsis` x64，产物安装器 `.exe`（个人使用，用户级安装即可）。
 - `better-sqlite3`：`asarUnpack` + 依赖 npm 安装期预编译二进制，运行环境免装 VC++ 工具链。
-- 应用数据目录：`%APPDATA%\whchem-todo\`（todo.db、logs/）。
+- 应用数据目录：`%APPDATA%\done\`（todo.db、logs/）。
 - 资源：托盘 16/32px ICO、通知图标、安装器品牌图（NSIS installerIcon）。
 - **不做代码签名**（个人使用；首次运行 SmartScreen 可能警告）。
 - 自动更新 v1 不含；electron-builder 配置预留 publish 注释位。
-- 项目名/包名：`whchem-todo`，productName `WhchemTodo`。
+- 项目名/包名：`done`，productName `Done.`。
 
 ## 9. 手动验收清单
 

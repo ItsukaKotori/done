@@ -10,6 +10,7 @@ import { StatsService } from './services/stats';
 import { AiParser } from './services/ai-parser';
 import { registerIpc } from './ipc';
 import { AppWindowController, TrayManager } from './windows';
+import { migrateLegacyDataDir } from './migrate-data-dir';
 import { IS_MAC } from './platform';
 import { dispatchNotify } from './notify';
 import {
@@ -22,7 +23,7 @@ log.initialize();
 log.transports.file.level = 'info';
 log.transports.file.maxSize = 5 * 1024 * 1024;
 
-const DATA_DIR = () => join(app.getPath('appData'), 'whchem-todo');
+const DATA_DIR = () => join(app.getPath('appData'), 'done');
 
 // 规格 §4.2：单实例锁；二次启动唤起已有窗口
 if (!app.requestSingleInstanceLock()) {
@@ -44,7 +45,7 @@ process.on('uncaughtException', (e) => {
     errStamps.length = 0;
     dialog.showMessageBox({
       type: 'error',
-      title: 'WhchemTodo 连续异常',
+      title: 'Done. 连续异常',
       message: `最近 1 分钟内发生 5 次未处理异常。\n日志：${log.transports.file.getFile().path}`,
     });
   }
@@ -54,6 +55,15 @@ process.on('unhandledRejection', (e) => log.error('[unhandledRejection]', e));
 async function bootstrap(): Promise<void> {
   const hidden = process.argv.includes('--hidden'); // 自启带参 → 静默进托盘
   await app.whenReady();
+
+  // 品牌迁移（一次性）：旧 whchem-todo 数据目录 → done。放在开库之前。
+  try {
+    if (migrateLegacyDataDir(app.getPath('appData'), 'whchem-todo', 'done')) {
+      log.info('[migrate] legacy whchem-todo data dir copied to done');
+    }
+  } catch (e) {
+    log.error('[migrate] failed', e);
+  }
 
   // 生产环境 CSP 由响应头注入（dev 的 HMR 需内联前言脚本，见 renderer/index.html 注释）
   if (!process.env['ELECTRON_RENDERER_URL']) {
