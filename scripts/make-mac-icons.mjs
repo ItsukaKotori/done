@@ -2,7 +2,7 @@
 // 必须在 Electron 主进程中运行：npx electron scripts/make-mac-icons.mjs
 // 产出：build/icon-1024.png（母版）、build/icon.icns、resources/icon.png、resources/trayTemplate{,@2x}.png
 import { app, BrowserWindow, screen } from 'electron';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -12,14 +12,21 @@ const buildDir = join(root, 'build');
 const iconsetDir = join(buildDir, 'icon.iconset');
 const resourcesDir = join(root, 'resources');
 
-// 「句号」设计：暖纸 tile + 墨色基线 + 墨蓝句号坐于基线上（viewBox 固定 1024，按尺寸参数化）。
-// 颜色 = app 主题 token 的 sRGB 换算（light background/foreground/primary），
-// 句号径向渐变模拟积墨（中心略深）。无对勾、无清单——品牌签名物是句号本身。
+// 艺术字：IBM Plex Mono 700（标题栏字标同款字体）内嵌 base64，离线渲染
+const fontB64 = readFileSync(
+  join(root, 'node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-700-normal.woff2'),
+).toString('base64');
+
+// 艺术字：暖纸 tile + IBM Plex Mono 700「Done.」双色调字标（Done 墨色、句号墨蓝）。
+// 字体 = 标题栏字标同款（app 真实品牌字体），句号是品牌签名记号。
 function iconSvg(size) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 1024 1024">
+  <style>
+    @font-face { font-family: 'IPM'; src: url(data:font/woff2;base64,${fontB64}) format('woff2'); font-weight: 700; }
+  </style>
   <rect width="1024" height="1024" rx="224" fill="#fbfaf7"/>
-  <line x1="212" y1="620" x2="808" y2="620" stroke="#1a2029" stroke-width="13" stroke-linecap="round" opacity="0.92"/>
-  <circle cx="700" cy="502" r="112" fill="#285cc2"/>
+  <text x="512" y="622" text-anchor="middle" font-family="IPM" font-weight="700"
+        font-size="272" fill="#1a2029">Done<tspan dx="-30" font-size="330" fill="#285cc2">.</tspan></text>
 </svg>`;
 }
 
