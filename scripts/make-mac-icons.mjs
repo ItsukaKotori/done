@@ -4,9 +4,8 @@
 //       resources/icon.png、resources/trayTemplate{,@2x}.png
 import pngToIco from 'png-to-ico';
 import { app, BrowserWindow, screen } from 'electron';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
@@ -117,18 +116,16 @@ async function main() {
   writeFileSync(join(resourcesDir, 'icon.png'), win256.toPNG());
   writeFileSync(join(buildDir, 'icon.png'), win256.toPNG());
 
-  // ICO 多尺寸条目：Windows 任务栏/资源管理器按 16~256 取不同条目，单条目会缩放发糊
-  const icoSrcDir = join(tmpdir(), 'done-ico-src');
-  mkdirSync(icoSrcDir, { recursive: true });
-  const icoSizes = [16, 24, 32, 48, 64, 128, 256];
-  const icoFiles = [];
-  for (const px of icoSizes) {
-    const f = join(icoSrcDir, `${px}.png`);
-    writeFileSync(f, (await imgFor(px)).toPNG());
-    icoFiles.push(f);
+  // Windows 用各尺寸 PNG 入库（resources/ico），make-icon.mjs 据此合成多尺寸 ICO：
+  // Windows 任务栏/资源管理器按 16~256 取不同条目，单条目会缩放发糊
+  const icoDir = join(resourcesDir, 'ico');
+  mkdirSync(icoDir, { recursive: true });
+  for (const px of [16, 24, 32, 48, 64, 128, 256]) {
+    writeFileSync(join(icoDir, `${px}.png`), (await imgFor(px)).toPNG());
   }
-  writeFileSync(join(buildDir, 'icon.ico'), await pngToIco(icoFiles));
-  rmSync(icoSrcDir, { recursive: true, force: true });
+  writeFileSync(join(buildDir, 'icon.ico'), await pngToIco(
+    [16, 24, 32, 48, 64, 128, 256].map((px) => join(icoDir, `${px}.png`)),
+  ));
 
   console.log('build/icon.{png,ico,icns,-1024.png}、resources/icon.png、resources/trayTemplate{,@2x}.png 生成完成');
   if (sharedWin) sharedWin.destroy();
