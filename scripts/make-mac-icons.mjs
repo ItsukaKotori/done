@@ -1,9 +1,12 @@
 // scripts/make-mac-icons.mjs
 // 必须在 Electron 主进程中运行：npx electron scripts/make-mac-icons.mjs
-// 产出：build/icon-1024.png（母版）、build/icon.icns、resources/icon.png、resources/trayTemplate{,@2x}.png
+// 产出：build/icon-1024.png（母版）、build/icon.icns、build/icon.ico、build/icon.png、
+//       resources/icon.png、resources/trayTemplate{,@2x}.png
+import pngToIco from 'png-to-ico';
 import { app, BrowserWindow, screen } from 'electron';
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
@@ -12,21 +15,28 @@ const buildDir = join(root, 'build');
 const iconsetDir = join(buildDir, 'icon.iconset');
 const resourcesDir = join(root, 'resources');
 
-// 艺术字：IBM Plex Mono 700（标题栏字标同款字体）内嵌 base64，离线渲染
-const fontB64 = readFileSync(
-  join(root, 'node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-700-normal.woff2'),
-).toString('base64');
+const PAPER = '#fbfaf7';
+const INK = '#1a2029';
+const BLUE = '#2452c4';
 
-// 艺术字：暖纸 tile + IBM Plex Mono 700「Done.」双色调字标（Done 墨色、句号墨蓝）。
-// 字体 = 标题栏字标同款（app 真实品牌字体），句号是品牌签名记号。
+// 标记：几何 D（偶奇填充的内白）+ 基线上的句点，整组左移抵消句点带来的右偏
+function markSvg() {
+  const off = 34, r = 52;
+  const X = (v) => v - off;
+  const stemL = 240, top = 292, bot = 730, bowlX = 486, R = 218;
+  const outer = `M${X(stemL + r)} ${top} H${X(bowlX)} A${R} ${R} 0 0 1 ${X(bowlX)} ${bot} H${X(stemL + r)} Q${X(stemL)} ${bot} ${X(stemL)} ${bot - r} V${top + r} Q${X(stemL)} ${top} ${X(stemL + r)} ${top} Z`;
+  const cx0 = X(stemL + 126), cxt = X(bowlX - 66), cr = 84;
+  const counter = `M${cx0} ${top + 128} H${cxt - 42} A${cr} ${cr} 0 0 1 ${cxt - 42} ${bot - 128} H${cx0} Z`;
+  const dot = 60;
+  const dotX = X(bowlX + R) + dot + 28;
+  return `<path d="${outer} ${counter}" fill-rule="evenodd" fill="${INK}"/>
+  <circle cx="${dotX}" cy="${bot - dot}" r="${dot}" fill="${BLUE}"/>`;
+}
+
 function iconSvg(size) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 1024 1024">
-  <style>
-    @font-face { font-family: 'IPM'; src: url(data:font/woff2;base64,${fontB64}) format('woff2'); font-weight: 700; }
-  </style>
-  <rect width="1024" height="1024" rx="224" fill="#fbfaf7"/>
-  <text x="512" y="622" text-anchor="middle" font-family="IPM" font-weight="700"
-        font-size="272" fill="#1a2029">Done<tspan dx="-30" font-size="330" fill="#285cc2">.</tspan></text>
+  <defs><clipPath id="tile"><rect width="1024" height="1024" rx="224"/></clipPath></defs>
+  <g clip-path="url(#tile)"><rect width="1024" height="1024" fill="${PAPER}"/>${markSvg()}</g>
 </svg>`;
 }
 
@@ -102,10 +112,25 @@ async function main() {
     writeFileSync(join(resourcesDir, name), big.toPNG());
   }
 
-  // Windows/通知用 256 母图（make-icon.mjs 从这里取）
-  writeFileSync(join(resourcesDir, 'icon.png'), (await imgFor(256)).toPNG());
+  // Windows/通知用 256 母图（make-icon.mjs 从 resources/icon.png 取）→ build/icon.png + icon.ico
+  const win256 = await imgFor(256);
+  writeFileSync(join(resourcesDir, 'icon.png'), win256.toPNG());
+  writeFileSync(join(buildDir, 'icon.png'), win256.toPNG());
 
-  console.log('build/icon.icns、resources/icon.png、resources/trayTemplate{,@2x}.png 生成完成');
+  // ICO 多尺寸条目：Windows 任务栏/资源管理器按 16~256 取不同条目，单条目会缩放发糊
+  const icoSrcDir = join(tmpdir(), 'done-ico-src');
+  mkdirSync(icoSrcDir, { recursive: true });
+  const icoSizes = [16, 24, 32, 48, 64, 128, 256];
+  const icoFiles = [];
+  for (const px of icoSizes) {
+    const f = join(icoSrcDir, `${px}.png`);
+    writeFileSync(f, (await imgFor(px)).toPNG());
+    icoFiles.push(f);
+  }
+  writeFileSync(join(buildDir, 'icon.ico'), await pngToIco(icoFiles));
+  rmSync(icoSrcDir, { recursive: true, force: true });
+
+  console.log('build/icon.{png,ico,icns,-1024.png}、resources/icon.png、resources/trayTemplate{,@2x}.png 生成完成');
   if (sharedWin) sharedWin.destroy();
   app.quit();
 }
