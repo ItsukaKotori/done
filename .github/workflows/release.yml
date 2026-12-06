@@ -13,8 +13,9 @@ concurrency:
 
 env:
   # 图标已随仓库提交，CI 直接用 build/ 下的成品，不依赖图形环境重新渲染。
-  # .npmrc 里的 npmmirror 面向国内网络，CI 走官方源更快。
-  ELECTRON_MIRROR: https://github.com/electron/electron/releases/download
+  # .npmrc 里的 npmmirror 面向国内网络，CI 走官方源更快。结尾斜杠不能省，
+  # @electron/get 直接拼接版本号，缺了会得到 .../downloadv45.3.1。
+  ELECTRON_MIRROR: https://github.com/electron/electron/releases/download/
 
 jobs:
   build-mac:
