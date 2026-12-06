@@ -34,7 +34,15 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm exec vitest run
       - run: pnpm run build
-      - run: pnpm exec electron-builder --mac
+      # 先产出应用包，再做 ad-hoc 签名，最后用签名后的包打 dmg。
+      # 不签名的包在带隔离属性下载后会被系统判为「文件已损坏」，
+      # ad-hoc 签名后系统只会提示「无法验证开发者」，可右键放行。
+      - run: pnpm exec electron-builder --mac dir
+      - name: Ad-hoc sign the app bundle
+        run: |
+          codesign --force --deep --sign - --timestamp=none "dist/mac-arm64/Done.app"
+          codesign --verify --deep --strict "dist/mac-arm64/Done.app"
+      - run: pnpm exec electron-builder --mac dmg --prepackaged dist/mac-arm64/Done.app
       - uses: actions/upload-artifact@v4
         with:
           name: dmg
