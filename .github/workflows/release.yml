@@ -81,14 +81,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" dist/* --title "Done. $TAG" --generate-notes --verify-tag
-          CAVEATS=$(cat <<'EOF'
-
-          ## 安装须知
-
-          安装包未做代码签名：
-          - **macOS**：首次打开需右键点击应用选择「打开」，或在「系统设置 → 隐私与安全性」中放行。
-          - **Windows**：SmartScreen 会提示「Windows 已保护你的电脑」，选择「更多信息 → 仍要运行」。
-          EOF
-          )
-          gh release edit "$TAG" --notes "$(gh release view "$TAG" --json body -q .body)$CAVEATS"
+          # 发布说明取自 CHANGELOG.md 里对应标签的小节，缺小节就失败，避免发出空说明
+          NOTES=$(awk -v tag="$TAG" '
+            BEGIN { found = 0 }
+            !found && index($0, "## " tag) == 1 { found = 1 }
+            found && $0 ~ /^## / && index($0, "## " tag) != 1 { exit }
+            found { print }
+          ' CHANGELOG.md)
+          if [ -z "$NOTES" ]; then
+            echo "::error::CHANGELOG.md 里没有 $TAG 的小节"
+            exit 1
+          fi
+          gh release create "$TAG" dist/* --title "Done. $TAG" --notes "$NOTES" --verify-tag
