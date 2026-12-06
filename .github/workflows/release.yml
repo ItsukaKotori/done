@@ -1,0 +1,93 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # 图标已随仓库提交，CI 直接用 build/ 下的成品，不依赖图形环境重新渲染。
+  # .npmrc 里的 npmmirror 面向国内网络，CI 走官方源更快。
+  ELECTRON_MIRROR: https://github.com/electron/electron/releases/download
+
+jobs:
+  build-mac:
+    name: Build macOS (arm64)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm exec vitest run
+      - run: pnpm run build
+      - run: pnpm exec electron-builder --mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  build-win:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - run: pnpm exec electron-builder --win nsis --x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nsis
+          path: dist/*.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [build-mac, build-win]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/* --title "Done. $TAG" --generate-notes --verify-tag
+          CAVEATS=$(cat <<'EOF'
+
+          ## 安装须知
+
+          安装包未做代码签名：
+          - **macOS**：首次打开需右键点击应用选择「打开」，或在「系统设置 → 隐私与安全性」中放行。
+          - **Windows**：SmartScreen 会提示「Windows 已保护你的电脑」，选择「更多信息 → 仍要运行」。
+          EOF
+          )
+          gh release edit "$TAG" --notes "$(gh release view "$TAG" --json body -q .body)$CAVEATS"
