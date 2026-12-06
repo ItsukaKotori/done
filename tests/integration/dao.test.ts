@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import Database from 'better-sqlite3';
-import { mkdtempSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { openDb, migrate } from '../../src/main/db';
 import { TodoDao, OccurrenceDao, ReminderDao, SettingsDao } from '../../src/main/db/dao';
 import type { TodoDraft } from '@shared/types';
 
-// 临时目录置于仓库内（已在 .gitignore），避开系统 temp 的沙箱写权限限制
+// 临时目录置于仓库内（已在 .gitignore），避开系统 temp 的沙箱写权限限制。
+// 目录不随仓库提交，干净的检出（如 CI）里不存在，须先创建。
 const tmpRoot = join(process.cwd(), '.superpowers', 'sdd', 'tmp');
 function makeTempDir(): string {
+  mkdirSync(tmpRoot, { recursive: true });
   return mkdtempSync(join(tmpRoot, 'dbtest-'));
 }
 function cleanup(dir: string): void {
