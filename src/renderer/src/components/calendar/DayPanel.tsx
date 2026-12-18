@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { CalendarCheck } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { TaskItem } from '@/components/TaskItem';
 import { markCompleted, occurrenceKey } from '@/lib/just-completed';
 import { completeWithUndo } from '@/lib/complete-with-undo';
+import { api } from '@/lib/api';
 import type { OccurrenceItem, Todo, TodoDraft } from '@shared/types';
 
 /** 规格 §5.2：当日 Sheet —— 列表 + 内联添加（日期预填所选日） */
@@ -43,22 +45,24 @@ export default function DayPanel({ date, items, todoById, onEdit, onNew }: {
 
   const toggle = (i: OccurrenceItem) => {
     if (i.state === 'done') {
-      void window.api.todos.setStatus(i.todoId, i.date, 'active');
+      void api.todos.setStatus(i.todoId, i.date, 'active');
       return;
     }
     markCompleted(occurrenceKey(i.todoId, i.date)); // 动效标记须在刷新前落位
     completeWithUndo({
       title: i.title,
-      complete: () => window.api.todos.complete(i.todoId, i.repeatType === 'none' ? undefined : i.date),
-      undo: () => window.api.todos.setStatus(i.todoId, i.date, 'active'),
+      complete: () => api.todos.complete(i.todoId, i.repeatType === 'none' ? undefined : i.date),
+      undo: () => api.todos.setStatus(i.todoId, i.date, 'active'),
     });
   };
 
   return (
-    <div className="flex h-full flex-col gap-2 p-1">
-      <div className="flex gap-2">
+    <div className="flex h-full min-h-0 flex-col gap-3 p-4">
+      <div className="flex shrink-0 items-center gap-2">
         <Input
-          placeholder="添加任务到此日"
+          className="h-9 flex-1 rounded-full bg-background/55 text-[12.5px]"
+          placeholder="添加任务到此日…"
+          aria-label="添加任务到此日"
           value={quick}
           onChange={e => setQuick(e.target.value)}
           onKeyDown={e => {
@@ -66,20 +70,27 @@ export default function DayPanel({ date, items, todoById, onEdit, onNew }: {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) void submit();
           }}
         />
-        <Button onClick={() => void submit()} disabled={busy}>添加</Button>
+        <Button size="sm" className="h-9 shrink-0 px-4" onClick={() => void submit()} disabled={busy || !quick.trim()}>
+          添加
+        </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pe-0.5">
         {items.length === 0 && (
-          <p className="flex h-full items-center justify-center text-sm text-muted-foreground">这一天是空的 · 在上方输入即可添加</p>
+          <div className="flex h-full flex-col items-center justify-center gap-2 py-10 text-center">
+            <div className="grid size-11 place-items-center rounded-full bg-muted/70 text-muted-foreground">
+              <CalendarCheck className="size-5" />
+            </div>
+            <p className="text-[12.5px] text-muted-foreground">这一天是空的，在上方输入即可添加</p>
+          </div>
         )}
         {items.map(i => (
           <TaskItem
             key={`${i.todoId}-${i.date}`}
             item={i}
             onToggle={() => toggle(i)}
-            onSkip={() => void window.api.todos.setStatus(i.todoId, i.date, 'skipped')}
-            onUnskip={() => void window.api.todos.setStatus(i.todoId, i.date, 'active')}
-            onSnooze={() => void window.api.todos.snooze(i.todoId, i.date, 10)}
+            onSkip={() => void api.todos.setStatus(i.todoId, i.date, 'skipped')}
+            onUnskip={() => void api.todos.setStatus(i.todoId, i.date, 'active')}
+            onSnooze={() => void api.todos.snooze(i.todoId, i.date, 10)}
             onEdit={() => edit(i)}
           />
         ))}

@@ -11,68 +11,69 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  # 图标已随仓库提交，CI 直接用 build/ 下的成品，不依赖图形环境重新渲染。
-  # .npmrc 里的 npmmirror 面向国内网络，CI 走官方源更快。结尾斜杠不能省，
-  # @electron/get 直接拼接版本号，缺了会得到 .../downloadv45.3.1。
-  ELECTRON_MIRROR: https://github.com/electron/electron/releases/download/
-
 jobs:
   build-mac:
     name: Build macOS (arm64)
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12.4.2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run typecheck
-      - run: pnpm exec vitest run
-      - run: pnpm run build
-      # 先产出应用包，再做 ad-hoc 签名，最后用签名后的包打 dmg。
-      # 不签名的包在带隔离属性下载后会被系统判为「文件已损坏」，
-      # ad-hoc 签名后系统只会提示「无法验证开发者」，可右键放行。
-      - run: pnpm exec electron-builder --mac dir
-      - name: Ad-hoc sign the app bundle
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          codesign --force --deep --sign - --timestamp=none "dist/mac-arm64/Done.app"
-          codesign --verify --deep --strict "dist/mac-arm64/Done.app"
-      - run: pnpm exec electron-builder --mac dmg --prepackaged dist/mac-arm64/Done.app
+          node -e '
+            const fs = require("fs");
+            const tag = process.env.GITHUB_REF_NAME;
+            const expected = tag.replace(/^v/, "");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+            const tauri = JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8")).version;
+            const cargo = /^version\s*=\s*"([^"]+)"/m.exec(fs.readFileSync("src-tauri/Cargo.toml", "utf8"))?.[1];
+            for (const [name, actual] of [["package.json", pkg], ["src-tauri/tauri.conf.json", tauri], ["src-tauri/Cargo.toml", cargo]]) {
+              if (actual !== expected) {
+                console.error(`${name} version ${actual} does not match tag ${tag}`);
+                process.exit(1);
+              }
+            }
+          '
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: npm run build -- --target aarch64-apple-darwin
+      - name: Verify arm64 and ad-hoc signature
+        run: |
+          APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Done.app"
+          test "$(lipo -archs "$APP/Contents/MacOS/Done")" = "arm64"
+          codesign --verify --deep --strict "$APP"
+      - name: Stage release assets
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          DMG="src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/Done_${VERSION}_aarch64.dmg"
+          test -f "$DMG"
+          mkdir -p dist
+          cp "$DMG" dist/Done-mac-arm64.dmg
+          (cd dist && shasum -a 256 Done-mac-arm64.dmg > Done-mac-arm64.dmg.sha256)
       - uses: actions/upload-artifact@v4
         with:
           name: dmg
-          path: dist/*.dmg
-          if-no-files-found: error
-
-  build-win:
-    name: Build Windows (x64)
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12.4.2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
-      - run: pnpm exec electron-builder --win nsis --x64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nsis
-          path: dist/*.exe
+          path: |
+            dist/Done-mac-arm64.dmg
+            dist/Done-mac-arm64.dmg.sha256
           if-no-files-found: error
 
   release:
     name: Publish release
-    needs: [build-mac, build-win]
+    needs: [build-mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -89,7 +90,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          # 发布说明取自 CHANGELOG.md 里对应标签的小节，缺小节就失败，避免发出空说明
           NOTES=$(awk -v tag="$TAG" '
             BEGIN { found = 0 }
             !found && index($0, "## " tag) == 1 { found = 1 }
@@ -100,4 +100,4 @@ jobs:
             echo "::error::CHANGELOG.md 里没有 $TAG 的小节"
             exit 1
           fi
-          gh release create "$TAG" dist/* --title "Done. $TAG" --notes "$NOTES" --verify-tag
+          gh release create "$TAG" dist/Done-mac-arm64.dmg dist/Done-mac-arm64.dmg.sha256 --title "Done. $TAG" --notes "$NOTES" --verify-tag

@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { format } from 'date-fns';
-import { CalendarIcon } from 'lucide-react';
+import { zhCN } from 'date-fns/locale';
+import {
+  AlignLeft, BellOff, CalendarClock, CalendarIcon, Check, Hash, Repeat2, Tag, Trash2,
+  TriangleAlert,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
@@ -19,6 +23,9 @@ import { RepeatField } from './RepeatField';
 import { todayStr } from '@shared/recurrence';
 import { parsedToDraft } from '@shared/parse';
 import { normalizeTags } from '@shared/tags';
+import { api } from '@/lib/api';
+import { PRIORITY_COLOR } from '@/lib/priority';
+import { cn } from '@/lib/utils';
 import type { EditorState } from './editor-state';
 import type { Todo, TodoDraft, Priority } from '@shared/types';
 
@@ -71,7 +78,7 @@ export default function TaskEditDialog({ state, onClose }: {
     if (!state.open || !draft.dueDate) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      void window.api.todos
+      void api.todos
         .preview({ draft, todoId: state.todo?.id })
         .then(setPreviews)
         .catch(() => setPreviews([]));
@@ -89,10 +96,10 @@ export default function TaskEditDialog({ state, onClose }: {
     try {
       const payload = { ...draft, title: draft.title.trim(), tags: normalizeTags(tagText.split(/[,，]/)) };
       if (state.todo) {
-        await window.api.todos.update(state.todo.id, payload);
+        await api.todos.update(state.todo.id, payload);
         toast.success('任务已更新');
       } else {
-        await window.api.todos.create(payload);
+        await api.todos.create(payload);
         toast.success('任务已创建');
       }
       onClose();
@@ -107,7 +114,7 @@ export default function TaskEditDialog({ state, onClose }: {
     if (!state.todo || saving) return;
     setSaving(true);
     try {
-      await window.api.todos.remove(state.todo.id);
+      await api.todos.remove(state.todo.id);
       toast.success('任务已删除');
       onClose();
     } catch (e) {
@@ -125,103 +132,169 @@ export default function TaskEditDialog({ state, onClose }: {
 
   return (
     <Dialog open={state.open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="font-display tracking-tight">
+      <DialogContent className="flex max-h-[min(88vh,760px)] flex-col gap-0 overflow-hidden rounded-[22px] p-0 sm:max-w-[600px]">
+        <DialogHeader className="shrink-0 gap-0 border-b border-border/60 px-6 pb-4 pe-14 pt-5">
+          <p className="flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            <span>{state.todo ? 'EDIT TASK' : 'NEW TASK'}</span>
+            <span className="size-1 rounded-full bg-primary/70" />
+            <span>{state.todo ? `#${state.todo.id}` : (state.dueDate ?? todayStr(Date.now()))}</span>
+          </p>
+          <DialogTitle className="mt-1.5 font-display text-[22px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
             {state.todo ? '编辑任务' : '新建任务'}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <Input
-            placeholder="任务标题 *"
-            value={draft.title}
-            onChange={e => setDraft(d => ({ ...d, title: e.target.value }))}
-            onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void save(); }}
-          />
-          <Textarea
-            placeholder="备注（可选）"
-            rows={2}
-            value={draft.notes ?? ''}
-            onChange={e => setDraft(d => ({ ...d, notes: e.target.value || null }))}
-          />
-          <Input
-            placeholder="标签（逗号分隔，可选）"
-            value={tagText}
-            onChange={e => setTagText(e.target.value)}
-          />
-
-          <div className="flex gap-3">
-            <Popover open={dateOpen} onOpenChange={setDateOpen}>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className="flex-1 justify-start font-normal">
-                  <CalendarIcon className="me-2 h-4 w-4" />
-                  <span className="font-mono tabular-nums">
-                    {dateValue ? format(dateValue, 'yyyy-MM-dd') : '选择日期 *'}
-                  </span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={dateValue}
-                  autoFocus
-                  onSelect={(d) => {
-                    if (d) {
-                      setDraft(x => ({ ...x, dueDate: format(d, 'yyyy-MM-dd') }));
-                      setDateOpen(false);
-                    }
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+          <Field label="标题" required>
             <Input
-              type="time"
-              className="w-32 font-mono tabular-nums"
-              value={draft.timeOfDay ?? ''}
-              onChange={e => setDraft(d => ({ ...d, timeOfDay: e.target.value || null }))}
+              autoFocus
+              className="h-11 rounded-xl text-[14px] font-medium"
+              placeholder="要做什么？"
+              value={draft.title}
+              onChange={e => setDraft(d => ({ ...d, title: e.target.value }))}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void save(); }}
             />
-            <Select
-              value={String(draft.priority)}
-              onValueChange={v => setDraft(d => ({ ...d, priority: Number(v) as Priority }))}
-            >
-              <SelectTrigger className="w-20"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="0">低</SelectItem>
-                <SelectItem value="1">中</SelectItem>
-                <SelectItem value="2">高</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <p className="text-xs text-muted-foreground">提醒时刻留空 = 只显示在日历，不发送通知</p>
+          </Field>
 
-          <div>
-            <p className="mb-2 font-display text-sm font-medium">重复</p>
+          <Field label="备注" optional icon={<AlignLeft className="size-3" />}>
+            <Textarea
+              className="min-h-[64px] resize-none rounded-xl text-[12.5px]"
+              placeholder="补充细节或上下文…"
+              rows={2}
+              value={draft.notes ?? ''}
+              onChange={e => setDraft(d => ({ ...d, notes: e.target.value || null }))}
+            />
+          </Field>
+
+          <Field label="标签" optional icon={<Tag className="size-3" />}>
+            <div className="relative">
+              <Hash className="pointer-events-none absolute start-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/70" />
+              <Input
+                className="h-10 rounded-xl ps-8 text-[12.5px]"
+                placeholder="工作, 生活（逗号分隔）"
+                value={tagText}
+                onChange={e => setTagText(e.target.value)}
+              />
+            </div>
+          </Field>
+
+          <div className="rounded-2xl border border-border/70 bg-muted/25 p-3.5">
+            <p className="mb-2.5 flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+              <CalendarClock className="size-3.5" />
+              SCHEDULE · 日期与优先级
+            </p>
+            <div className="grid grid-cols-[minmax(0,1fr)_112px_92px] items-end gap-2.5">
+              <label className="block space-y-1.5">
+                <span className="block text-[11.5px] font-medium text-foreground/75">
+                  日期 <span className="text-overdue">*</span>
+                </span>
+                <Popover open={dateOpen} onOpenChange={setDateOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10 w-full justify-start rounded-xl bg-card px-3 text-[12.5px] font-normal"
+                    >
+                      <CalendarIcon className="me-2 size-3.5 text-muted-foreground" />
+                      <span className="truncate font-mono tabular-nums">
+                        {dateValue ? format(dateValue, 'yyyy-MM-dd') : '选择日期'}
+                      </span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-2" align="start">
+                    <Calendar
+                      className="p-0"
+                      locale={zhCN}
+                      weekStartsOn={0}
+                      mode="single"
+                      selected={dateValue}
+                      autoFocus
+                      onSelect={(d) => {
+                        if (d) {
+                          setDraft(x => ({ ...x, dueDate: format(d, 'yyyy-MM-dd') }));
+                          setDateOpen(false);
+                        }
+                      }}
+                    />
+                  </PopoverContent>
+                </Popover>
+              </label>
+              <label className="block space-y-1.5">
+                <span className="block text-[11.5px] font-medium text-foreground/75">提醒时刻</span>
+                <Input
+                  type="time"
+                  className="h-10 rounded-xl bg-card px-2.5 font-mono text-[12.5px] tabular-nums"
+                  value={draft.timeOfDay ?? ''}
+                  onChange={e => setDraft(d => ({ ...d, timeOfDay: e.target.value || null }))}
+                />
+              </label>
+              <div className="space-y-1.5">
+                <span className="block text-[11.5px] font-medium text-foreground/75">优先级</span>
+                <Select
+                  value={String(draft.priority)}
+                  onValueChange={v => setDraft(d => ({ ...d, priority: Number(v) as Priority }))}
+                >
+                  <SelectTrigger className="h-10 w-full rounded-xl bg-card px-3 text-[12.5px]"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {([0, 1, 2] as Priority[]).map(p => (
+                      <SelectItem key={p} value={String(p)}>
+                        <span className="flex items-center gap-2">
+                          <span className={cn('size-1.5 rounded-full', PRIORITY_COLOR[p])} />
+                          {p === 0 ? '低' : p === 1 ? '中' : '高'}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <BellOff className="size-3.5 shrink-0" />
+              提醒时刻留空 = 只显示在日历，不发送通知
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border/70 bg-muted/25 p-3.5">
+            <p className="mb-2.5 flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+              <Repeat2 className="size-3.5" />
+              REPEAT · 重复
+            </p>
             <RepeatField value={draft} onChange={v => setDraft(d => ({ ...d, ...v }))} />
+            {previewLine && (
+              <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-primary/15 bg-primary/[0.06] px-3 py-2">
+                <CalendarClock className="size-3.5 shrink-0 text-primary" />
+                <span className="text-[11.5px] text-foreground/80">下次出现：</span>
+                <span className="font-mono text-[11px] tabular-nums text-primary">{previewLine}</span>
+              </div>
+            )}
           </div>
-
-          {previewLine && (
-            <p className="font-mono text-xs text-muted-foreground">下次出现：{previewLine}</p>
-          )}
 
           {confirmingDelete && (
-            <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              确定删除该任务？关联的重复状态与计时记录会一并删除，无法恢复。
-            </p>
+            <div className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/[0.06] px-3.5 py-3">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
+              <p className="text-[12px] leading-relaxed text-destructive">
+                确定删除该任务？关联的重复状态与计时记录会一并删除，无法恢复。
+              </p>
+            </div>
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:justify-between">
+        <DialogFooter className="mx-0 mb-0 flex-row items-center justify-between gap-2 rounded-none border-border/60 bg-muted/25 px-6 py-4">
           {state.todo ? (
             <Button
-              variant="destructive"
+              variant={confirmingDelete ? 'destructive' : 'outline'}
+              className={cn(
+                'rounded-full',
+                !confirmingDelete && 'border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive',
+              )}
               disabled={saving}
               onClick={() => (confirmingDelete ? void remove() : setConfirmingDelete(true))}
             >
+              <Trash2 className="size-3.5" />
               {confirmingDelete ? '确认删除' : '删除'}
             </Button>
           ) : <span />}
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             {confirmingDelete ? (
               <Button variant="outline" disabled={saving} onClick={() => setConfirmingDelete(false)}>
                 取消删除
@@ -229,12 +302,35 @@ export default function TaskEditDialog({ state, onClose }: {
             ) : (
               <>
                 <Button variant="outline" onClick={onClose}>取消</Button>
-                <Button onClick={() => void save()} disabled={!canSave || saving}>保存</Button>
+                <Button onClick={() => void save()} disabled={!canSave || saving}>
+                  <Check className="size-3.5" />
+                  保存
+                </Button>
               </>
             )}
           </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Field({ label, required, optional, icon, children }: {
+  label: string;
+  required?: boolean;
+  optional?: boolean;
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <span className="flex items-center gap-1 text-[11.5px] font-medium text-foreground/75">
+        {icon}
+        {label}
+        {required && <span className="text-overdue">*</span>}
+        {optional && <span className="text-[10.5px] font-normal text-muted-foreground">可选</span>}
+      </span>
+      {children}
+    </div>
   );
 }

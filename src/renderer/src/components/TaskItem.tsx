@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BellRing, Check, History, Pencil, RotateCcw, SkipForward } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -10,7 +11,7 @@ import { TaskTimer } from '@/components/TaskTimer';
 import { OccurrenceHistoryDialog } from '@/components/OccurrenceHistoryDialog';
 import type { OccurrenceItem } from '@shared/types';
 
-/** 「指示剂」时间状态色：只落在时刻文字上，逾期另有文字兼作色盲冗余 */
+/** 时间状态色：只落在时刻文字/徽标上，逾期另有文字作色盲冗余 */
 const TIME_TONE = {
   overdue: 'text-overdue',
   due: 'text-due',
@@ -38,70 +39,101 @@ export function TaskItem({ item, timeLabel, onToggle, onSkip, onUnskip, onSnooze
   return (
     <>
       <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <div
-          className={cn(
-            'flex cursor-default items-center gap-2.5 rounded-md py-1.5 ps-2 pe-2 select-none hover:bg-muted/70',
-            item.state === 'skipped' && 'opacity-40',
-            settling && 'animate-settle',
-          )}
-          onDoubleClick={onEdit}
-        >
-          <Checkbox
-            checked={done}
-            onCheckedChange={onToggle}
-            aria-label={item.title}
-            onClick={(e) => e.stopPropagation()}
-          />
-          {/* 优先级色点固定在 8px 槽内居中：颜色区分低/中/高；已完成行留空 */}
-          <span className="flex w-2 shrink-0 items-center justify-center" aria-hidden="true">
-            {!done && <span className={cn('size-2 rounded-full', PRIORITY_COLOR[item.priority])} />}
-          </span>
-          {/* 时刻与状态紧跟标题，不推到宽窗最右缘 */}
-          <span
+        <DropdownMenuTrigger asChild>
+          <div
             className={cn(
-              'max-w-[46ch] min-w-0 truncate text-sm',
-              done && 'text-muted-foreground line-through decoration-muted-foreground/50',
+              'group/task relative flex min-h-[46px] cursor-default items-center gap-2.5 rounded-xl border border-transparent py-2 pe-2 ps-2.5 transition-[background-color,border-color,box-shadow] duration-150 select-none',
+              'hover:border-border/80 hover:bg-card hover:shadow-[0_2px_8px_color-mix(in_oklch,var(--foreground)_5%,transparent)]',
+              'data-[state=open]:border-border data-[state=open]:bg-card',
+              item.state === 'skipped' && 'opacity-45',
+              settling && 'animate-settle',
             )}
+            onDoubleClick={onEdit}
           >
-            {item.title}
-          </span>
-          {timeLabel && (
-            <span className={cn('shrink-0 font-mono text-xs tabular-nums', tone)}>{timeLabel}</span>
-          )}
-          {item.timeOfDay && (
-            <span className={cn('shrink-0 font-mono text-xs tabular-nums', tone)}>
-              {item.timeOfDay}
+            <Checkbox
+              checked={done}
+              onCheckedChange={onToggle}
+              aria-label={item.title}
+              onClick={(e) => e.stopPropagation()}
+            />
+            {/* 优先级色点固定在 8px 槽内居中：颜色区分低/中/高；已完成行留空 */}
+            <span className="flex w-2 shrink-0 items-center justify-center" aria-hidden="true">
+              {!done && (
+                <span
+                  className={cn('size-[7px] rounded-full ring-2 ring-background', PRIORITY_COLOR[item.priority])}
+                  title={item.priority === 2 ? '高优先级' : item.priority === 0 ? '低优先级' : '中优先级'}
+                />
+              )}
             </span>
+            <span
+              className={cn(
+                'min-w-0 flex-1 truncate text-[14px] leading-5',
+                done && 'text-muted-foreground line-through decoration-muted-foreground/45',
+              )}
+            >
+              {item.title}
+            </span>
+
+            <span className="flex shrink-0 items-center gap-1.5">
+              {timeLabel && (
+                <span className={cn('rounded-md px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums', tone, !done && 'bg-muted/60')}>
+                  {timeLabel}
+                </span>
+              )}
+              {item.timeOfDay && (
+                <span className={cn('font-mono text-[11px] tabular-nums', tone)}>
+                  {item.timeOfDay}
+                </span>
+              )}
+              {overdue && (
+                <span className="rounded-full bg-overdue/10 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none text-overdue">
+                  逾期
+                </span>
+              )}
+              {isRepeat && (
+                <span className="hidden items-center rounded-full border border-border/80 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground sm:inline-flex">
+                  重复
+                </span>
+              )}
+            </span>
+            <TaskTimer item={item} />
+          </div>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" sideOffset={6} className="w-52 rounded-xl border border-border/70 p-1.5 shadow-[var(--shadow-float)]">
+          <DropdownMenuItem onSelect={onToggle} className="rounded-lg px-2 py-1.5">
+            <Check className="size-3.5" />
+            {done ? '取消完成' : '完成'}
+          </DropdownMenuItem>
+          {isRepeat && item.state === 'active' && (
+            <DropdownMenuItem onSelect={onSkip} className="rounded-lg px-2 py-1.5">
+              <SkipForward className="size-3.5" />
+              跳过这一天
+            </DropdownMenuItem>
           )}
-          {overdue && (
-            <span className="shrink-0 font-mono text-[11px] text-overdue">逾期</span>
+          {isRepeat && item.state === 'skipped' && (
+            <DropdownMenuItem onSelect={onUnskip} className="rounded-lg px-2 py-1.5">
+              <RotateCcw className="size-3.5" />
+              恢复这一天
+            </DropdownMenuItem>
           )}
+          {item.timeOfDay && !done && (
+            <DropdownMenuItem onSelect={onSnooze} className="rounded-lg px-2 py-1.5">
+              <BellRing className="size-3.5" />
+              稍后再提醒（10 分钟）
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
           {isRepeat && (
-            <span className="shrink-0 rounded-sm border border-border px-1 font-mono text-[10px] text-muted-foreground">
-              重复
-            </span>
+            <DropdownMenuItem onSelect={() => setHistoryOpen(true)} className="rounded-lg px-2 py-1.5">
+              <History className="size-3.5" />
+              完成记录…
+            </DropdownMenuItem>
           )}
-          <TaskTimer item={item} />
-        </div>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem onSelect={onToggle}>{done ? '取消完成' : '完成'}</DropdownMenuItem>
-        {isRepeat && item.state === 'active' && (
-          <DropdownMenuItem onSelect={onSkip}>跳过这一天</DropdownMenuItem>
-        )}
-        {isRepeat && item.state === 'skipped' && (
-          <DropdownMenuItem onSelect={onUnskip}>恢复这一天</DropdownMenuItem>
-        )}
-        {item.timeOfDay && !done && (
-          <DropdownMenuItem onSelect={onSnooze}>稍后再提醒（10 分钟）</DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        {isRepeat && (
-          <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>完成记录…</DropdownMenuItem>
-        )}
-        <DropdownMenuItem onSelect={onEdit}>编辑任务…</DropdownMenuItem>
-      </DropdownMenuContent>
+          <DropdownMenuItem onSelect={onEdit} className="rounded-lg px-2 py-1.5">
+            <Pencil className="size-3.5" />
+            编辑任务…
+          </DropdownMenuItem>
+        </DropdownMenuContent>
       </DropdownMenu>
 
       {isRepeat && (

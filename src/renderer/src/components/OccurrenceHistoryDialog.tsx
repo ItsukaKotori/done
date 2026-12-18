@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { History } from 'lucide-react';
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { api } from '@/lib/api';
 import type { OccurrenceHistory } from '@shared/history';
 import type { OccurrenceStatus } from '@shared/types';
 
@@ -25,9 +27,9 @@ const STATE_TEXT: Record<OccurrenceStatus, string> = {
 };
 
 const STATE_CLASS: Record<OccurrenceStatus, string> = {
-  done: 'border-primary/40 text-primary',
-  skipped: 'border-border text-muted-foreground',
-  active: 'border-overdue/40 text-overdue',
+  done: 'border-primary/20 bg-primary/[0.08] text-primary',
+  skipped: 'border-border/80 bg-muted/60 text-muted-foreground',
+  active: 'border-overdue/25 bg-overdue/[0.08] text-overdue',
 };
 
 /** 重复任务的逐期完成记录（最近若干期 + 完成率） */
@@ -42,56 +44,66 @@ export function OccurrenceHistoryDialog({ open, onOpenChange, todoId, title }: {
   useEffect(() => {
     if (!open) return;
     setH(null);
-    void window.api.todos.history(todoId).then(setH);
+    void api.todos.history(todoId).then(setH);
   }, [open, todoId]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="truncate font-display tracking-tight">{title}</DialogTitle>
-          <DialogDescription>完成记录</DialogDescription>
+      <DialogContent className="flex max-h-[min(88vh,720px)] flex-col gap-0 overflow-hidden rounded-[22px] p-0 sm:max-w-[460px]">
+        <DialogHeader className="shrink-0 gap-0 border-b border-border/60 px-6 pb-4 pe-14 pt-5">
+          <p className="flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            <History className="size-3.5" />
+            <span>HISTORY</span>
+            <span className="size-1 rounded-full bg-primary/70" />
+            <span>完成记录</span>
+          </p>
+          <DialogTitle className="mt-1.5 truncate font-display text-[20px] font-semibold leading-tight tracking-[-0.02em] text-foreground">
+            {title}
+          </DialogTitle>
+          <DialogDescription className="mt-0.5 text-[11.5px] text-muted-foreground">
+            重复任务的逐期完成情况
+          </DialogDescription>
         </DialogHeader>
 
         {!h ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">加载中…</p>
+          <p className="py-12 text-center text-[12.5px] text-muted-foreground">加载中…</p>
         ) : (
-          <>
-            <div className="grid grid-cols-3 gap-2 rounded-md border border-border p-3 text-center">
-              <Metric label="完成率" value={`${h.rate}%`} />
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+            <div className="grid grid-cols-3 gap-2">
+              <Metric label="完成率" value={`${h.rate}%`} tone="primary" />
               <Metric label="已完成" value={`${h.doneCount}/${h.total}`} />
               <Metric label="已跳过" value={String(h.skippedCount)} />
             </div>
 
-            <div className="max-h-72 overflow-y-auto">
-              {h.items.length === 0 && (
-                <p className="py-8 text-center text-xs text-muted-foreground">暂无可统计的期次</p>
-              )}
-              {h.items.map(i => (
-                <div
-                  key={i.date}
-                  className="flex items-center justify-between border-b border-border/60 px-1 py-1.5 text-sm last:border-0"
-                >
-                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                    {dateLabel(i.date)}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    {i.state === 'done' && i.doneAt != null && (
-                      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                        {timeLabel(i.doneAt)}
+            <div className="overflow-hidden rounded-xl border border-border/70 bg-card/60">
+              {h.items.length === 0 ? (
+                <p className="py-10 text-center text-[12px] text-muted-foreground">暂无可统计的期次</p>
+              ) : (
+                <div className="divide-y divide-border/50">
+                  {h.items.map(i => (
+                    <div key={i.date} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[12px]">
+                      <span className="font-mono text-[11.5px] tabular-nums text-foreground/75">
+                        {dateLabel(i.date)}
                       </span>
-                    )}
-                    <span
-                      className={cn(
-                        'rounded-sm border px-1 font-mono text-[10px]',
-                        STATE_CLASS[i.state],
-                      )}
-                    >
-                      {STATE_TEXT[i.state]}
-                    </span>
-                  </span>
+                      <span className="flex items-center gap-2">
+                        {i.state === 'done' && i.doneAt != null && (
+                          <span className="font-mono text-[10.5px] tabular-nums text-muted-foreground">
+                            {timeLabel(i.doneAt)}
+                          </span>
+                        )}
+                        <span
+                          className={cn(
+                            'inline-flex h-[20px] items-center rounded-full border px-2 font-mono text-[9.5px] font-medium',
+                            STATE_CLASS[i.state],
+                          )}
+                        >
+                          {STATE_TEXT[i.state]}
+                        </span>
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
             </div>
 
             {h.total > h.items.length && (
@@ -99,18 +111,23 @@ export function OccurrenceHistoryDialog({ open, onOpenChange, todoId, title }: {
                 仅显示最近 {h.items.length} 期（共 {h.total} 期）
               </p>
             )}
-          </>
+          </div>
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({ label, value, tone }: { label: string; value: string; tone?: 'primary' }) {
   return (
-    <div>
-      <p className="font-display text-lg font-semibold tabular-nums">{value}</p>
-      <p className="font-mono text-[10px] tracking-wider text-muted-foreground">{label}</p>
+    <div className="rounded-xl border border-border/70 bg-muted/25 px-3 py-3 text-center">
+      <p className={cn(
+        'font-display text-[20px] font-semibold leading-none tracking-[-0.02em] tabular-nums',
+        tone === 'primary' ? 'text-primary' : 'text-foreground',
+      )}>
+        {value}
+      </p>
+      <p className="mt-1.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
     </div>
   );
 }

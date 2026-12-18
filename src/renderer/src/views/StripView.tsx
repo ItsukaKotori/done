@@ -1,6 +1,5 @@
-import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Maximize2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Maximize2 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TaskTimer } from '@/components/TaskTimer';
 import { useTodos } from '@/hooks/useTodos';
@@ -8,13 +7,10 @@ import { markCompleted, occurrenceKey } from '@/lib/just-completed';
 import { completeWithUndo } from '@/lib/complete-with-undo';
 import { PRIORITY_COLOR } from '@/lib/priority';
 import { cn } from '@/lib/utils';
+import { api } from '@/lib/api';
 import { todayStr } from '@shared/recurrence';
-import type { StripState } from '@shared/ipc';
+import type { StripState } from '@shared/api-types';
 import type { OccurrenceItem } from '@shared/types';
-
-// 无边框窗拖拽区：整条可拖；交互元素必须 no-drag 才能点击
-const dragRegion = { WebkitAppRegion: 'drag' } as CSSProperties;
-const noDragRegion = { WebkitAppRegion: 'no-drag' } as CSSProperties;
 
 /**
  * 收缩长条视图：
@@ -27,7 +23,18 @@ export default function StripView() {
   const { items } = useTodos('2020-01-01', today);
 
   useEffect(() => {
-    return window.api.onStripState((state: StripState) => setExpanded(state.expanded));
+    let cancelled = false;
+    let off: (() => void) | undefined;
+    void api
+      .onStripState((state: StripState) => setExpanded(state.expanded))
+      .then((fn) => {
+        if (cancelled) fn();
+        else off = fn;
+      });
+    return () => {
+      cancelled = true;
+      off?.();
+    };
   }, []);
 
   const { overdueCount, activeEntries, overdueItems, todayItems } = useMemo(() => {
@@ -62,63 +69,109 @@ export default function StripView() {
     : -1;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground select-none">
-      {/* 32px 长条：整条可拖，交互元素单独 no-drag */}
+    <div className="strip-surface flex h-screen flex-col overflow-hidden select-none">
+      {/* 32px 长条：整条可拖，交互元素不加 drag 属性保证可点击 */}
       <div
-        style={dragRegion}
+        data-tauri-drag-region
         className="flex h-8 shrink-0 items-center gap-2 px-2"
       >
         <button
-          style={noDragRegion}
-          className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/10 hover:text-white"
           aria-label="展开主窗"
-          onClick={() => void window.api.win.expandMain()}
+          onClick={() => void api.win.expandMain()}
         >
           <Maximize2 className="size-3" />
         </button>
+        <span
+          aria-hidden="true"
+          data-tauri-drag-region
+          className="size-1.5 shrink-0 rounded-full bg-[var(--ink-accent)] shadow-[0_0_0_3px_color-mix(in_oklch,var(--ink-accent)_18%,transparent)]"
+        />
         {/* 今日待办逐条上下轮换（计时中暂停并锁定到当前任务） */}
         <Rotator items={activeEntries} paused={paused} focusIndex={focusIdx >= 0 ? focusIdx : null} />
         {/* 计数 */}
-        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-          {overdueCount > 0 && <span className="text-overdue">逾期{overdueCount} </span>}
-          今日{activeEntries.length}
+        <span
+          data-tauri-drag-region
+          className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] tabular-nums text-ink-panel-muted"
+        >
+          {overdueCount > 0 && (
+            <span data-tauri-drag-region className="text-[var(--ink-danger)]">逾期{overdueCount}</span>
+          )}
+          <span data-tauri-drag-region>今日{activeEntries.length}</span>
         </span>
         {/* 展开/收起切换（拖动区会吞点击，故单独放按钮） */}
         <button
-          style={noDragRegion}
-          className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/10 hover:text-white"
           aria-label={expanded ? '收起' : '展开列表'}
           title={expanded ? '收起列表' : '展开列表'}
-          onClick={() => void window.api.win.stripToggle()}
+          onClick={() => void api.win.stripToggle()}
         >
           {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
         </button>
       </div>
-      {/* 展开面板（no-drag 保证可点击/滚动） */}
+
+      {/* 展开面板（无 drag 属性，保证可点击/滚动） */}
       {expanded && (
-        <div style={noDragRegion} className="flex flex-1 flex-col overflow-hidden border-t border-border">
-          <div className="flex-1 overflow-y-auto p-2">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-white/[0.08]">
+          <div className="flex shrink-0 items-center justify-between px-3 pb-1.5 pt-2.5">
+            <div className="flex items-baseline gap-2">
+              <span className="font-display text-[12.5px] font-semibold tracking-[-0.01em] text-ink-panel-foreground">
+                今日清单
+              </span>
+              <span className="font-mono text-[9.5px] tabular-nums tracking-[0.1em] text-ink-panel-muted">
+                {today.slice(5).replace('-', ' · ')}
+              </span>
+            </div>
+            <span className="font-mono text-[9.5px] tabular-nums text-ink-panel-muted">
+              未完成 {overdueItems.length + todayItems.length}
+            </span>
+          </div>
+
+          <div className="strip-scroll min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
             {overdueItems.length > 0 && (
-              <section className="mb-3">
-                <h3 className="mb-1 font-mono text-[11px] tracking-wider text-muted-foreground">已逾期</h3>
-                {overdueItems.map(i => <StripRow key={`${i.todoId}-${i.date}`} item={i} />)}
+              <section className="mb-2.5">
+                <h3 className="mb-1 flex items-center gap-1.5 px-1 font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-[var(--ink-danger)]">
+                  <span className="size-1 rounded-full bg-[var(--ink-danger)]" />
+                  已逾期
+                  <span className="text-ink-panel-muted">· {overdueItems.length}</span>
+                </h3>
+                <div className="divide-y divide-white/[0.05] overflow-hidden rounded-xl bg-white/[0.035] ring-1 ring-white/[0.06]">
+                  {overdueItems.map(i => <StripRow key={`${i.todoId}-${i.date}`} item={i} />)}
+                </div>
               </section>
             )}
-            <section>
-              <h3 className="mb-1 font-mono text-[11px] tracking-wider text-muted-foreground">今日</h3>
-              {todayItems.map(i => <StripRow key={`${i.todoId}-${i.date}`} item={i} />)}
-            </section>
+            {todayItems.length > 0 && (
+              <section>
+                <h3 className="mb-1 flex items-center gap-1.5 px-1 font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-ink-panel-muted">
+                  <span className="size-1 rounded-full bg-[var(--ink-accent)]" />
+                  今日
+                  <span>· {todayItems.length}</span>
+                </h3>
+                <div className="divide-y divide-white/[0.05] overflow-hidden rounded-xl bg-white/[0.035] ring-1 ring-white/[0.06]">
+                  {todayItems.map(i => <StripRow key={`${i.todoId}-${i.date}`} item={i} />)}
+                </div>
+              </section>
+            )}
             {overdueItems.length === 0 && todayItems.length === 0 && (
-              <p className="py-6 text-center text-xs text-muted-foreground">全部完成 🎉</p>
+              <div className="flex h-full flex-col items-center justify-center gap-1.5 py-8 text-center">
+                <span className="grid size-10 place-items-center rounded-full bg-[var(--ink-success)]/12 text-[var(--ink-success)] ring-1 ring-[var(--ink-success)]/20">
+                  <Check className="size-4" />
+                </span>
+                <p className="mt-1 font-display text-[13px] font-medium text-ink-panel-foreground">今天全部完成</p>
+                <p className="text-[10.5px] text-ink-panel-muted">没有未完成的任务，休息一下。</p>
+              </div>
             )}
           </div>
-          <div className="shrink-0 border-t border-border p-2 text-center">
+
+          <div className="flex shrink-0 items-center justify-between border-t border-white/[0.08] px-3 py-2">
             <button
-              className="text-xs text-primary hover:underline"
-              onClick={() => void window.api.win.expandMain()}
+              className="flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1.5 text-[11px] font-medium text-ink-panel-foreground transition-colors hover:bg-white/[0.13]"
+              onClick={() => void api.win.expandMain()}
             >
+              <Maximize2 className="size-3" />
               展开主窗
             </button>
+            <span className="font-mono text-[9.5px] text-ink-panel-muted">勾选即可完成</span>
           </div>
         </div>
       )}
@@ -175,22 +228,45 @@ function Rotator({ items, paused = false, focusIndex = null }: {
   }, [snap]);
 
   if (n === 0) {
-    return <span className="min-w-0 flex-1 truncate text-xs leading-6 text-muted-foreground">暂无安排</span>;
+    return (
+      <span data-tauri-drag-region className="min-w-0 flex-1 truncate text-[11px] leading-6 text-ink-panel-muted">
+        今天暂无安排
+      </span>
+    );
   }
 
   const loop = n === 1 ? items : [...items, items[0]];
   return (
-    <div className="h-6 min-w-0 flex-1 overflow-hidden">
+    <div data-tauri-drag-region className="h-6 min-w-0 flex-1 overflow-hidden">
       <div
+        data-tauri-drag-region
         className={cn(!snap && 'transition-transform duration-500 ease-out')}
         style={{ transform: `translateY(calc(-${pos} * ${LINE_H}))` }}
         onTransitionEnd={n > 1 ? onEnd : undefined}
       >
         {loop.map((t, i) => (
-          <div key={i} className="flex h-6 items-center gap-2 text-xs leading-6">
-            <span className={cn('size-1.5 shrink-0 rounded-full', PRIORITY_COLOR[t.priority])} />
-            <span className="min-w-0 flex-1 truncate">{t.title}</span>
-            <TaskTimer item={t} />
+          <div
+            key={i}
+            data-tauri-drag-region
+            className="flex h-6 items-center gap-2 text-[11.5px] leading-6 text-ink-panel-foreground"
+          >
+            <span
+              data-tauri-drag-region
+              className={cn('size-1.5 shrink-0 rounded-full', PRIORITY_COLOR[t.priority])}
+            />
+            <span data-tauri-drag-region className="min-w-0 flex-1 truncate">{t.title}</span>
+            {t.timeOfDay && (
+              <span
+                data-tauri-drag-region
+                className={cn(
+                  'shrink-0 font-mono text-[10px] tabular-nums',
+                  t.overdue ? 'text-[var(--ink-danger)]' : 'text-[var(--ink-due)]',
+                )}
+              >
+                {t.timeOfDay}
+              </span>
+            )}
+            <TaskTimer item={t} onDark />
           </div>
         ))}
       </div>
@@ -206,26 +282,36 @@ function StripRow({ item }: { item: OccurrenceItem }) {
     markCompleted(occurrenceKey(item.todoId, item.date));
     completeWithUndo({
       title: item.title,
-      complete: () => window.api.todos.complete(item.todoId, item.repeatType === 'none' ? undefined : item.date),
-      undo: () => window.api.todos.setStatus(item.todoId, item.date, 'active'),
+      complete: () => api.todos.complete(item.todoId, item.repeatType === 'none' ? undefined : item.date),
+      undo: () => api.todos.setStatus(item.todoId, item.date, 'active'),
     });
   };
   return (
-    <div className="flex items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-muted/60">
-      <Checkbox checked={done} onCheckedChange={toggle} aria-label={item.title} />
+    <div className="flex items-center gap-2 px-2 py-1.5 text-[12px] transition-colors hover:bg-white/[0.04]">
+      <Checkbox
+        checked={done}
+        onCheckedChange={toggle}
+        aria-label={item.title}
+        className="border-white/30 data-checked:border-[var(--ink-accent)] data-checked:bg-[var(--ink-accent)] data-checked:text-[#111319] focus-visible:ring-white/25 [&_[data-slot=checkbox-indicator]]:text-[#111319]"
+      />
       <span className="flex w-2 shrink-0 items-center justify-center">
-        {!done && <span className={cn('size-2 rounded-full', PRIORITY_COLOR[item.priority])} />}
+        {!done && <span className={cn('size-1.5 rounded-full', PRIORITY_COLOR[item.priority])} />}
       </span>
-      <span className={cn('min-w-0 flex-1 truncate', done && 'text-muted-foreground line-through')}>
+      <span className={cn(
+        'min-w-0 flex-1 truncate text-ink-panel-foreground',
+        done && 'text-ink-panel-muted line-through',
+      )}>
         {item.title}
       </span>
       {item.timeOfDay && (
-        <span className={cn('shrink-0 font-mono text-[11px] tabular-nums',
-          item.overdue ? 'text-overdue' : 'text-due')}>
+        <span className={cn(
+          'shrink-0 font-mono text-[10px] tabular-nums',
+          done ? 'text-ink-panel-muted/70' : item.overdue ? 'text-[var(--ink-danger)]' : 'text-[var(--ink-due)]',
+        )}>
           {item.timeOfDay}
         </span>
       )}
-      <TaskTimer item={item} />
+      <TaskTimer item={item} onDark />
     </div>
   );
 }

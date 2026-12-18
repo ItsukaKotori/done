@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { displayAccelerator } from '@/lib/platform';
+import { acceleratorKeyFromEvent, isFunctionKey } from '@/lib/hotkey';
 
 /**
  * 录制一个全局快捷键：点击进入录制，按键写入并保存，Esc 取消。
@@ -17,13 +18,14 @@ export function HotkeyRecorder({ value, onSave }: {
     if (!recording) return;
     const onKey = async (e: KeyboardEvent) => {
       e.preventDefault();
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' || e.code === 'Escape') {
         setRecording(false);
         return;
       }
       const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.metaKey && 'Super'].filter(Boolean) as string[];
-      const main = e.key.length === 1 ? e.key.toUpperCase() : e.key;
-      if (!mods.length && !e.key.startsWith('F')) return; // 至少一个修饰键或功能键
+      const main = acceleratorKeyFromEvent(e);
+      if (!main) return; // 只按了修饰键或无法识别的键：继续等待
+      if (!mods.length && !isFunctionKey(main)) return; // 至少一个修饰键或功能键
       const acc = [...mods, main].join('+');
       try {
         await onSave(acc);

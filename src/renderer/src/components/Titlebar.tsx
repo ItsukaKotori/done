@@ -1,62 +1,63 @@
-import type { CSSProperties } from 'react';
 import { ChevronDown, Minus, Square, X } from 'lucide-react';
 import { isMac } from '@/lib/platform';
+import { api } from '@/lib/api';
+import { BrandMark, Wordmark } from '@/components/Brand';
 
-// Chromium 私有的窗口拖拽区域声明
-const dragRegion = { WebkitAppRegion: 'drag' } as CSSProperties;
-const noDragRegion = { WebkitAppRegion: 'no-drag' } as CSSProperties;
-
-/** 无边框主窗的标题栏：拖拽区 + win 自绘三键；mac 上窗口控制归系统红绿灯（规格 §5） */
+/** 无边框主窗的标题栏：拖拽区 + 品牌 + 收起长条；win 自绘三键；mac 上窗口控制归系统红绿灯（规格 §5） */
 export function Titlebar() {
   return (
-    <div
-      style={dragRegion}
-      className="flex h-9 shrink-0 items-center justify-end border-b border-border"
+    <header
+      data-tauri-drag-region
+      className="relative flex h-9 shrink-0 items-center border-b border-border/70 bg-background/80"
     >
-      {/* 仪器铭牌：全站唯一的品牌露出；mac 左移让位红绿灯（ps-20 ≈ 红绿灯区宽） */}
-      <span className={`me-auto flex items-center gap-2 select-none ${isMac ? 'ps-20' : 'ps-3'}`}>
-        <span className="size-1.5 rounded-full bg-primary" />
-        <span className="font-mono text-[11px] tracking-[0.2em] text-muted-foreground">
-          DONE.
-        </span>
-      </span>
-      <button
-        style={noDragRegion}
-        className="flex h-9 w-11 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
-        aria-label="收缩为长条"
-        onClick={() => void window.api.win.collapseStrip()}
+      {/* 品牌铭牌：mac 左移让位红绿灯（ps-20 ≈ 红绿灯区宽） */}
+      <div
+        data-tauri-drag-region
+        className={`flex items-center gap-2.5 select-none ${isMac ? 'ps-[82px]' : 'ps-3.5'}`}
       >
-        <ChevronDown className="size-3.5" />
-      </button>
-      {/* win：自绘三键（关窗=隐藏到托盘）；mac：红绿灯归系统，红=关窗应用留后台 */}
-      {!isMac && (
-        <>
-          <button
-            style={noDragRegion}
-            className="flex h-9 w-11 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-label="最小化"
-            onClick={() => void window.api.win.minimize()}
-          >
-            <Minus className="size-3.5" />
-          </button>
-          <button
-            style={noDragRegion}
-            className="flex h-9 w-11 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-label="最大化或还原"
-            onClick={() => void window.api.win.maximizeToggle()}
-          >
-            <Square className="size-3" />
-          </button>
-          <button
-            style={noDragRegion}
-            className="flex h-9 w-11 items-center justify-center text-muted-foreground hover:bg-overdue hover:text-white"
-            aria-label="隐藏到托盘"
-            onClick={() => void window.api.win.hideToTray()}
-          >
-            <X className="size-3.5" />
-          </button>
-        </>
-      )}
-    </div>
+        <BrandMark />
+        <Wordmark />
+        <span data-tauri-drag-region className="hidden h-3 w-px bg-border/90 sm:block" />
+        <span data-tauri-drag-region className="hidden text-[11px] text-muted-foreground/75 sm:block">日常任务台</span>
+      </div>
+
+      <div className="ms-auto flex h-full items-center">
+        <button
+          className="me-1.5 flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          aria-label="收起为长条"
+          title="收起为长条"
+          onClick={() => void api.win.collapseStrip()}
+        >
+          <ChevronDown className="size-3.5" />
+          <span className="hidden md:inline">收起为长条</span>
+        </button>
+        {/* win：自绘三键（关窗=隐藏到托盘）；mac：红绿灯归系统，红=关窗应用留后台 */}
+        {!isMac && (
+          <div className="flex h-full">
+            <button
+              className="flex h-full w-10 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              aria-label="最小化"
+              onClick={() => void api.win.minimize()}
+            >
+              <Minus className="size-3.5" />
+            </button>
+            <button
+              className="flex h-full w-10 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              aria-label="最大化或还原"
+              onClick={() => void api.win.maximizeToggle()}
+            >
+              <Square className="size-3" />
+            </button>
+            <button
+              className="flex h-full w-10 items-center justify-center text-muted-foreground transition-colors hover:bg-destructive hover:text-white"
+              aria-label="隐藏到托盘"
+              onClick={() => void api.win.hideToTray()}
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+    </header>
   );
 }

@@ -11,3 +11,9 @@ export function displayAcceleratorFor(acc: string, mac: boolean): string {
 }
 
 export const displayAccelerator = (acc: string): string => displayAcceleratorFor(acc, isMac);
+
+export function defaultHotkeysFor(mac: boolean) {
+  return mac
+    ? { quickadd: 'Alt+Cmd+A', showMain: 'Alt+Cmd+W', toggleStrip: 'Alt+Cmd+S' }
+    : { quickadd: 'Ctrl+Alt+A', showMain: 'Ctrl+Alt+W', toggleStrip: 'Ctrl+Alt+S' };
+}

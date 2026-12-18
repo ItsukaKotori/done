@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Minimal renderer capabilities",
+  "windows": ["main", "quickadd", "strip"],
+  "permissions": ["core:event:default", "core:window:allow-start-dragging"]
+}

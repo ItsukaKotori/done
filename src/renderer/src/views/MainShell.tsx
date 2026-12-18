@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Titlebar } from '@/components/Titlebar';
 import { Sidebar, type NavKey } from '@/components/Sidebar';
-import { applyTheme } from '@/lib/theme';
 import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
 import TodayView from './TodayView';
@@ -11,54 +10,53 @@ import StatsView from './StatsView';
 import SettingsView from './SettingsView';
 import TaskEditDialog, { type EditorState } from '@/components/TaskEditDialog';
 import { ShortcutsDialog } from '@/components/ShortcutsDialog';
-import type { ThemeMode } from '@/lib/theme';
-
-const isThemeMode = (v: unknown): v is ThemeMode =>
-  v === 'light' || v === 'dark' || v === 'system';
+import type { ShowMainPayload } from '@shared/api-types';
+import { api } from '@/lib/api';
+import { useUpdateStatus } from '@/lib/useUpdateStatus';
 
 export default function MainShell() {
   const [nav, setNav] = useState<NavKey>('today');
   const [editor, setEditor] = useState<EditorState>({ open: false });
   const [helpOpen, setHelpOpen] = useState(false);
+  const update = useUpdateStatus();
 
   useEffect(() => {
-    void window.api.settings
-      .get<string>('theme')
-      .then((v) => applyTheme(isThemeMode(v) ? v : 'system'));
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onMq = () =>
-      void window.api.settings
-        .get<string>('theme')
-        .then((v) => {
-          if ((v ?? 'system') === 'system') applyTheme('system');
-        });
-    mq.addEventListener('change', onMq);
-
-    const off = window.api.onShowMain((p) => {
-      if (p.quickAddDraft) {
-        setNav('today');
-        // 快添 Ctrl+Enter：标题 + 解析结果全字段预填（parsed 缺省时编辑器走规则/空表单兜底）
-        setEditor({
-          open: true,
-          draftTitle: p.quickAddDraft.title,
-          parsed: p.quickAddDraft.parsed ?? undefined,
-        });
-      } else if (p.focusTodo) {
-        // 通知点击：切今日视图并携带定位信息（重置陈旧编辑态）
-        setNav('today');
-        setEditor({
-          open: false,
-          focusTodoId: p.focusTodo.todoId,
-          focusDate: p.focusTodo.date,
-        });
-        toast.info('已定位到提醒任务', { description: p.focusTodo.date });
-      } else if (p.openSettings) {
-        setNav('settings');
-      }
-    });
+    let cancelled = false;
+    let off: (() => void) | undefined;
+    void api
+      .onShowMain((p: ShowMainPayload) => {
+        if (p.quickAddDraft) {
+          setNav('today');
+          // 快添 Ctrl+Enter：标题 + 解析结果全字段预填（parsed 缺省时编辑器走规则/空表单兜底）
+          setEditor({
+            open: true,
+            draftTitle: p.quickAddDraft.title,
+            parsed: p.quickAddDraft.parsed ?? undefined,
+          });
+        } else if (p.focusTodo) {
+          // 通知点击：切今日视图并携带定位信息（重置陈旧编辑态）
+          setNav('today');
+          setEditor({
+            open: false,
+            focusTodoId: p.focusTodo.todoId,
+            focusDate: p.focusTodo.date,
+          });
+          toast.info('已定位到提醒任务', { description: p.focusTodo.date });
+        } else if (p.openSettings) {
+          setNav('settings');
+        }
+      })
+      .then((fn) => {
+        if (cancelled) {
+          fn();
+          return;
+        }
+        off = fn;
+        void api.win.mainReady();
+      });
     return () => {
-      mq.removeEventListener('change', onMq);
-      off();
+      cancelled = true;
+      off?.();
     };
   }, []);
 
@@ -75,12 +73,12 @@ export default function MainShell() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // IPC 错误统一 toast；非 IpcError 的 rejection 只进 console（防噪音刷屏）
+  // IPC 错误统一 toast；非 ApiError 的 rejection 只进 console（防噪音刷屏）
   useEffect(() => {
     const handler = (e: PromiseRejectionEvent) => {
       const code = (e.reason as { code?: string } | undefined)?.code;
       const name = (e.reason as { name?: string } | undefined)?.name;
-      if (code || name === 'IpcError') {
+      if (code || name === 'ApiError') {
         e.preventDefault();
         toast.error(String(e.reason?.message ?? e.reason));
       } else {
@@ -95,12 +93,16 @@ export default function MainShell() {
     <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
       <Titlebar />
       <div className="flex min-h-0 flex-1">
-        <Sidebar active={nav} onChange={setNav} />
-        <main className="min-w-0 flex-1 overflow-y-auto">
+        <Sidebar
+          active={nav}
+          onChange={setNav}
+          onNew={() => setEditor({ open: true })}
+          hasUpdate={update.status?.phase === 'available'}
+        />
+        <main className="min-w-0 flex-1 overflow-hidden">
           {nav === 'today' && (
             <TodayView
               onEdit={(t) => setEditor({ open: true, todo: t })}
-              onNew={() => setEditor({ open: true })}
               focusTodoId={editor.focusTodoId}
             />
           )}
@@ -111,15 +113,15 @@ export default function MainShell() {
             />
           )}
           {nav === 'all' && (
-            <AllTasksView onEdit={(t) => setEditor({ open: true, todo: t })} onNew={() => setEditor({ open: true })} />
+            <AllTasksView onEdit={(t) => setEditor({ open: true, todo: t })} />
           )}
-          {nav === 'stats' && <StatsView />}
-          {nav === 'settings' && <SettingsView />}
+          {nav === 'stats' && <StatsView onGoToday={() => setNav('today')} />}
+          {nav === 'settings' && <SettingsView update={update} />}
         </main>
       </div>
       <TaskEditDialog state={editor} onClose={() => setEditor({ open: false })} />
       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
-      <Toaster position="top-center" richColors />
+      <Toaster position="top-center" />
     </div>
   );
 }

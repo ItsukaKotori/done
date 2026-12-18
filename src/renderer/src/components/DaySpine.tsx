@@ -4,17 +4,17 @@ import { cn } from '@/lib/utils';
 export interface SpineTick {
   /** HH:mm */
   time: string;
-  /** future=未到（琥珀）/ late=已过未完成（信号红）/ done=已完成（熄灭）/ skipped=跳过（更淡） */
+  /** future=未到（琥珀）/ late=已过未完成（朱砂）/ done=已完成（熄灭）/ skipped=跳过（更淡） */
   tone: 'future' | 'late' | 'done' | 'skipped';
 }
 
 const HOUR_LABELS = [6, 12, 18];
 /** 未到/已过用满尺寸状态色点；已完成/已跳过降为小号墨点（与轨道拉开，不靠描边） */
 const TONE: Record<SpineTick['tone'], string> = {
-  future: 'size-1.5 bg-due',
-  late: 'size-1.5 bg-overdue animate-overdue-pulse',
-  done: 'size-1 bg-muted-foreground',
-  skipped: 'size-1 bg-muted-foreground/45',
+  future: 'size-[7px] bg-due ring-[3px] ring-due/15',
+  late: 'size-[7px] bg-overdue ring-[3px] ring-overdue/15 animate-overdue-pulse',
+  done: 'size-[5px] bg-muted-foreground/45',
+  skipped: 'size-[5px] bg-muted-foreground/25',
 };
 
 const toMinutes = (hhmm: string): number => {
@@ -49,21 +49,21 @@ export function DaySpine({ ticks, className }: { ticks: SpineTick[]; className?:
   const mm = String(Math.floor(now % 60)).padStart(2, '0');
 
   return (
-    <div aria-hidden="true" className={cn('relative w-14 shrink-0 select-none', className)}>
+    <div aria-hidden="true" className={cn('relative w-[62px] shrink-0 select-none', className)}>
       {/* 轨道：全天 */}
-      <div className="absolute inset-y-0 start-10 w-px bg-spine" />
-      {/* 已过时间：墨蓝填充，缓慢下行（过渡时长等于采样间隔，形成连续漂移） */}
+      <div className="absolute inset-y-0 left-[50px] w-px bg-spine" />
+      {/* 已过时间：钴蓝填充，缓慢下行（过渡时长等于采样间隔，形成连续漂移） */}
       <div
-        className="absolute top-0 start-10 w-px bg-spine-fill transition-[height] duration-[30s] ease-linear"
+        className="absolute top-0 left-[50px] w-px bg-spine-fill transition-[height] duration-[30s] ease-linear"
         style={{ height: pct(now) }}
       />
-      {/* 整点刻度：与 now 标签相距不足 50 分钟时隐去，避免两个 10px 标签相撞 */}
+      {/* 整点刻度 */}
       {HOUR_LABELS.filter(h => Math.abs(now - h * 60) >= 50).map(h => (
-        <div key={h} className="absolute start-0 flex items-center -translate-y-1/2" style={{ top: pct(h * 60) }}>
-          <span className="w-8 text-end font-mono text-[10px] tabular-nums text-muted-foreground/60">
+        <div key={h} className="absolute left-0 flex items-center -translate-y-1/2" style={{ top: pct(h * 60) }}>
+          <span className="w-[34px] text-end font-mono text-[10px] tabular-nums text-muted-foreground/65">
             {h}:00
           </span>
-          <span className="h-px w-3 bg-spine" />
+          <span className="ms-[5px] h-px w-2.5 bg-spine" />
         </div>
       ))}
       {/* 定时任务刻度 */}
@@ -71,21 +71,21 @@ export function DaySpine({ ticks, className }: { ticks: SpineTick[]; className?:
         <span
           key={`${t.time}-${idx}`}
           className={cn(
-            'absolute start-[calc(2.5rem+0.5px)] -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity',
+            'absolute -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity',
             TONE[t.tone],
           )}
-          style={{ top: pct(toMinutes(t.time)) }}
+          style={{ left: '50.5px', top: pct(toMinutes(t.time)) }}
         />
       ))}
       {/* now 线：全站唯一强调当前位置的元素 */}
       <div
-        className="absolute start-0 flex items-center -translate-y-1/2 transition-[top] duration-[30s] ease-linear"
+        className="absolute left-[50px] flex -translate-y-1/2 items-center transition-[top] duration-[30s] ease-linear"
         style={{ top: pct(now) }}
       >
-        <span className="w-8 bg-background text-end font-mono text-[10px] font-medium tabular-nums text-primary">
+        <span className="absolute right-[5px] rounded-md bg-background px-1 py-0.5 font-mono text-[10px] font-medium leading-none tabular-nums text-primary">
           {hh}:{mm}
         </span>
-        <span className="h-px w-3 bg-primary" />
+        <span className="size-[7px] -translate-x-1/2 rounded-full bg-primary ring-4 ring-primary/15" />
       </div>
     </div>
   );

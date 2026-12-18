@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AI_PROVIDERS, resolveEndpoint, buildChatBody, SYSTEM_PROMPT } from '@main/services/ai-providers';
+import { AI_PROVIDERS, resolveEndpoint, buildChatBody, SYSTEM_PROMPT } from '@shared/ai-providers';
 
 describe('AI_PROVIDERS', () => {
   it('四家预设 + custom', () => {

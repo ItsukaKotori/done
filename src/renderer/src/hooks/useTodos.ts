@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useDataVersion } from './useDataVersion';
+import { api } from '@/lib/api';
 import type { OccurrenceItem } from '@shared/types';
 
 export function useTodos(from: string, to: string) {
@@ -8,7 +9,7 @@ export function useTodos(from: string, to: string) {
   const version = useDataVersion();
   useEffect(() => {
     let alive = true;
-    window.api.todos
+    api.todos
       .list({ from, to })
       .then((r) => {
         if (alive) {

@@ -19,7 +19,7 @@ export function RepeatField({ value, onChange }: {
 }) {
   const set = (patch: Partial<RecurrenceSpec>) => onChange({ ...value, ...patch });
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       <Select
         value={value.repeatType}
         onValueChange={(v) => {
@@ -31,7 +31,7 @@ export function RepeatField({ value, onChange }: {
                 : { repeatType: rt });
         }}
       >
-        <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="h-10 w-full bg-card"><SelectValue /></SelectTrigger>
         <SelectContent>
           <SelectItem value="none">不重复</SelectItem>
           <SelectItem value="daily">每天</SelectItem>
@@ -45,7 +45,7 @@ export function RepeatField({ value, onChange }: {
         <ToggleGroup
           type="multiple"
           variant="outline"
-          className="flex-wrap"
+          className="flex flex-wrap"
           value={(value.repeatWeekdays ?? []).map(String)}
           onValueChange={(v) => {
             // 至少保留一天（空选=永不发生，无意义规则）
@@ -53,40 +53,49 @@ export function RepeatField({ value, onChange }: {
           }}
         >
           {WEEK_LABELS.map((l, i) => (
-            <ToggleGroupItem key={i} value={String(i)} aria-label={`周${l}`}>周{l}</ToggleGroupItem>
+            <ToggleGroupItem
+              key={i}
+              value={String(i)}
+              aria-label={`周${l}`}
+              className="size-8 min-w-8 rounded-full border-border/70 bg-card p-0 text-[11.5px] font-normal text-muted-foreground hover:bg-muted/60 hover:text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary data-[state=on]:hover:text-primary-foreground"
+            >
+              {l}
+            </ToggleGroupItem>
           ))}
         </ToggleGroup>
       )}
 
       {value.repeatType === 'monthly' && (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <Select
             value={value.monthlyMode ?? 'by_date'}
             onValueChange={(v) => set({ monthlyMode: v as MonthlyMode })}
           >
-            <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-10 w-full bg-card"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="by_date">每月几号</SelectItem>
               <SelectItem value="by_weekday">每月第 N 个周几</SelectItem>
             </SelectContent>
           </Select>
           {(value.monthlyMode ?? 'by_date') === 'by_date' ? (
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
               <span>每月</span>
               <Input
-                type="number" min={1} max={31} className="w-20"
+                type="number" min={1} max={31}
+                className="h-9 w-[76px] rounded-xl bg-card px-2.5 text-center font-mono text-[12.5px]"
                 value={value.monthlyDay ?? 1}
                 onChange={e => set({ monthlyDay: clampNum(e.target.value, 1, 31) })}
               />
               <span>号（当月无该日则跳过）</span>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+              <span>每月</span>
               <Select
                 value={String(value.monthlyWhich ?? 1)}
                 onValueChange={v => set({ monthlyWhich: clampNum(v, 1, 5) })}
               >
-                <SelectTrigger className="w-28"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9 w-[112px] rounded-xl bg-card"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {[1, 2, 3, 4, 5].map(n => (
                     <SelectItem key={n} value={String(n)}>
@@ -99,7 +108,7 @@ export function RepeatField({ value, onChange }: {
                 value={String(value.monthlyWeekday ?? 1)}
                 onValueChange={v => set({ monthlyWeekday: clampNum(v, 0, 6) })}
               >
-                <SelectTrigger className="w-24"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9 w-[92px] rounded-xl bg-card"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {WEEK_LABELS.map((l, i) => <SelectItem key={i} value={String(i)}>周{l}</SelectItem>)}
                 </SelectContent>
@@ -110,13 +119,15 @@ export function RepeatField({ value, onChange }: {
       )}
 
       {value.repeatType === 'custom' && (
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
           <span>每</span>
           <Input
-            type="number" min={1} className="w-20" value={value.repeatInterval ?? 2}
+            type="number" min={1}
+            className="h-9 w-[76px] rounded-xl bg-card px-2.5 text-center font-mono text-[12.5px]"
+            value={value.repeatInterval ?? 2}
             onChange={e => set({ repeatInterval: clampNum(e.target.value, 1, 3650) })}
           />
-          <span>天</span>
+          <span>天重复一次</span>
         </div>
       )}
     </div>
